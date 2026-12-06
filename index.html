@@ -9,76 +9,76 @@
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
-  body {
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    background: #14162b; color: #f2f2f7;
-  }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #14162b; color: #f2f2f7; }
   button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; }
-  .btn { background: #6c5ce7; color: #fff; padding: 14px 22px; font-size: 18px; font-weight: 700; }
+  .btn { background: #6c5ce7; color: #fff; padding: 14px 22px; font-size: 18px; font-weight: 700; display: inline-block; }
   .btn:disabled { opacity: .4; cursor: default; }
   .btn.secondary { background: #2d3058; }
+  .btn.small { padding: 8px 12px; font-size: 14px; }
+  .btn.warn { background: #b33939; }
   .muted { color: #9a9cc0; }
   .hidden { display: none !important; }
-  h1, h2 { margin: 0 0 12px; }
-  input[type=text] {
-    width: 100%; padding: 14px; font-size: 20px; border-radius: 12px; border: 2px solid #2d3058;
-    background: #1e2140; color: #fff; outline: none;
-  }
+  h1, h2, h3 { margin: 0 0 12px; }
+  input[type=text] { width: 100%; padding: 14px; font-size: 20px; border-radius: 12px; border: 2px solid #2d3058; background: #1e2140; color: #fff; outline: none; }
   input[type=text]:focus { border-color: #6c5ce7; }
-
-  /* Couleurs des 4 réponses */
-  .c0 { background: #e74c3c; } .c1 { background: #2e86de; }
-  .c2 { background: #f39c12; } .c3 { background: #27ae60; }
+  .c0 { background: #e74c3c; } .c1 { background: #2e86de; } .c2 { background: #f39c12; } .c3 { background: #27ae60; }
 
   /* ---------- ANIMATEUR ---------- */
-  .host-wrap { display: grid; grid-template-columns: 1fr 340px; gap: 24px; padding: 24px; min-height: 100%; }
+  .host-wrap { display: grid; grid-template-columns: 1fr 320px; gap: 24px; padding: 24px; min-height: 100%; }
   .panel { background: #1e2140; border-radius: 18px; padding: 20px; }
+  .banner { background: #f39c12; color: #14162b; font-weight: 700; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; }
   .lobby { display: flex; gap: 32px; align-items: center; flex-wrap: wrap; }
-  .qr { background: #fff; padding: 14px; border-radius: 14px; line-height: 0; }
+  .qr { background: #fff; padding: 12px; border-radius: 14px; line-height: 0; display: inline-block; }
   .qr img { width: 260px; height: 260px; image-rendering: pixelated; }
+  .qr.small img { width: 130px; height: 130px; }
   .room-code { font-size: 56px; font-weight: 800; letter-spacing: 6px; }
-  .join-url { word-break: break-all; font-size: 14px; }
-  .teams-list { list-style: none; padding: 0; margin: 0; }
+  .join-url { word-break: break-all; font-size: 13px; }
+  .teams-list { list-style: none; padding: 0; margin: 0 0 16px; }
   .teams-list li { display: flex; justify-content: space-between; padding: 10px 12px; border-radius: 10px; margin-bottom: 6px; background: #2d3058; }
   .teams-list li.off { opacity: .45; }
   .teams-list li.ok { outline: 2px solid #27ae60; }
-  .q-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .q-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; }
   .q-text { font-size: 34px; font-weight: 800; margin: 8px 0 18px; }
   .timer { font-size: 44px; font-weight: 800; min-width: 80px; text-align: right; }
-  .yt-box { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 14px; overflow: hidden; margin-bottom: 18px; }
-  .yt-box iframe, .yt-box #yt { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .audio-cover {
-    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: radial-gradient(circle, #2d3058, #0b0c18); font-size: 26px; font-weight: 700; gap: 10px;
-  }
+  .badge { font-size: 14px; background: #2d3058; padding: 6px 10px; border-radius: 999px; }
+  .media-area { margin-bottom: 18px; }
+  /* Zone repliée : le lecteur reste chargé (préchargement) mais invisible */
+  .media-area.collapsed { height: 0; overflow: hidden; margin: 0; }
+  .yt-box { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 14px; overflow: hidden; }
+  .slot { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+  .slot.active { visibility: visible; }
+  .slot iframe { width: 100%; height: 100%; }
+  .audio-cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle, #2d3058, #0b0c18); font-size: 26px; font-weight: 700; gap: 10px; }
   .audio-cover .note { font-size: 90px; animation: pulse 1s infinite alternate; }
   @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.15); } }
   .options { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .opt { border-radius: 14px; padding: 18px; font-size: 24px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
   .opt.dim { opacity: .25; }
   .opt .count { background: rgba(0,0,0,.25); border-radius: 999px; padding: 2px 12px; font-size: 20px; }
-  .controls { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
-  .yt-error { background: #e74c3c; padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; }
+  .controls { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; align-items: center; }
+  .err { background: #e74c3c; padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; }
   .podium li { font-size: 26px; }
   .podium li:first-child { background: #f1c40f; color: #14162b; font-weight: 800; }
+  .tools { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #2d3058; padding-top: 14px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #b33939; color: #fff; padding: 12px 18px; border-radius: 12px; z-index: 99; max-width: 90%; }
 
-  /* ---------- JOUEUR (téléphone) ---------- */
+  /* ---------- JOUEUR ---------- */
   .player { max-width: 520px; margin: 0 auto; padding: 18px; min-height: 100%; display: flex; flex-direction: column; }
   .player .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-weight: 700; }
   .center { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 16px; }
+  .column { flex: 1; display: flex; flex-direction: column; }
   .big-emoji { font-size: 80px; }
   .p-question { font-size: 20px; font-weight: 700; margin-bottom: 12px; text-align: center; }
   .p-options { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .p-options button { color: #fff; font-size: 20px; font-weight: 800; padding: 14px; min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+  .p-options button.picked { outline: 5px solid #fff; }
   .p-options .shape { font-size: 34px; }
   .p-timer { text-align: center; font-size: 28px; font-weight: 800; margin-bottom: 10px; }
-  .result-ok { background: #27ae60; }
-  .result-ko { background: #e74c3c; }
   .result { border-radius: 18px; padding: 28px; width: 100%; }
+  .result-ok { background: #27ae60; } .result-ko { background: #e74c3c; }
+  .link { background: none; color: #9a9cc0; text-decoration: underline; font-size: 14px; padding: 0; }
 
-  @media (max-width: 900px) {
-    .host-wrap { grid-template-columns: 1fr; }
-  }
+  @media (max-width: 900px) { .host-wrap { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -87,147 +87,142 @@
 <script>
 /* =====================================================================
    QUESTIONS DE DÉMO
-   - youtube : identifiant de la vidéo (ce qui suit "v=" dans l'URL)
-   - start / end : extrait en secondes
-   - audioOnly : true = on cache l'image (blind test), l'image est révélée avec la réponse
-   - answer : index de la bonne réponse (0 = première)
-   Tu peux aussi charger un fichier JSON au même format depuis l'écran d'accueil.
+   media.youtube : identifiant YouTube (ce qui suit "v=")
+   media.src     : OU un fichier audio/vidéo (sans pub). Nom de fichier chargé via
+                   « Fichiers médias », ou URL complète.
+   start / end   : extrait en secondes
+   audioOnly     : true = image cachée (blind test), dévoilée avec la réponse
+   answer        : index de la bonne réponse (0 = première)
    ===================================================================== */
 const QUESTIONS_DEMO = [
-  {
-    text: "Blind test : qui chante ce titre ?",
+  { text: "Blind test : qui chante ce titre ?",
     media: { youtube: "dQw4w9WgXcQ", start: 43, end: 63, audioOnly: true },
-    options: ["Bryan Adams", "Rick Astley", "George Michael", "Phil Collins"],
-    answer: 1,
-    duration: 25
-  },
-  {
-    text: "De quel pays vient cet artiste ?",
+    options: ["Bryan Adams", "Rick Astley", "George Michael", "Phil Collins"], answer: 1, duration: 25 },
+  { text: "De quel pays vient cet artiste ?",
     media: { youtube: "9bZkp7q19f0", start: 70, end: 90, audioOnly: false },
-    options: ["Japon", "Chine", "Corée du Sud", "Thaïlande"],
-    answer: 2,
-    duration: 20
-  },
-  {
-    text: "Blind test : en quelle langue est chantée cette chanson ?",
+    options: ["Japon", "Chine", "Corée du Sud", "Thaïlande"], answer: 2, duration: 20 },
+  { text: "Blind test : en quelle langue est chantée cette chanson ?",
     media: { youtube: "kJQP7kiw5Fk", start: 50, end: 70, audioOnly: true },
-    options: ["Portugais", "Italien", "Catalan", "Espagnol"],
-    answer: 3,
-    duration: 20
-  }
+    options: ["Portugais", "Italien", "Catalan", "Espagnol"], answer: 3, duration: 20 }
 ];
 
-const PREFIX = "quizpoc-";          // préfixe des identifiants PeerJS
+const PREFIX = "quizpoc-";
 const SHAPES = ["▲", "◆", "●", "■"];
-
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const app = $("#app");
+function store(key, val) { try { if (val === undefined) return localStorage.getItem(key); if (val === null) localStorage.removeItem(key); else localStorage.setItem(key, val); } catch (e) { return null; } }
+function safe(f) { try { return f(); } catch (e) { console.error(e); } }
+let toastT = null;
+function toast(msg) {
+  let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.remove("hidden"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add("hidden"), 5000);
+}
+// Une erreur inattendue ne doit jamais bloquer la partie : on l'affiche et on continue.
+window.addEventListener("error", e => toast("Erreur : " + (e.message || "inconnue")));
+window.addEventListener("unhandledrejection", e => toast("Erreur : " + ((e.reason && e.reason.message) || e.reason)));
 
-function store(key, val) { try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch (e) { return null; } }
-
-const params = new URLSearchParams(location.search);
-const roomParam = params.get("room");
+const roomParam = new URLSearchParams(location.search).get("room");
 if (roomParam) startPlayer(roomParam.toUpperCase()); else startHost();
 
 /* =====================================================================
    ANIMATEUR
    ===================================================================== */
 function startHost() {
-  const S = {
-    questions: QUESTIONS_DEMO,
-    idx: -1,
-    phase: "lobby",              // lobby | question | locked | revealed | end
-    teams: {},                   // nom -> { score, conn, online, last }
-    answers: {},                 // nom -> { choice, t }
-    qStart: 0, deadline: 0, tick: null,
-    code: null, peer: null
-  };
-  let ytPlayer = null, ytReady = false;
+  const SAVE_KEY = "quiz-host-v2";
+  const fresh = code => ({ code: code || randomCode(5), questions: QUESTIONS_DEMO, idx: -1, phase: "lobby",
+                           teams: {}, answers: {}, qStart: 0, deadline: 0, reveal: null });
+  let S = (() => { try { const s = JSON.parse(store(SAVE_KEY)); return s && s.code && s.questions ? s : null; } catch (e) { return null; } })() || fresh();
+  const save = () => store(SAVE_KEY, JSON.stringify(S));
+  save();
+  const conns = {};          // nom d'équipe -> connexion active
+  const localFiles = {};     // nom de fichier -> URL locale
+  let peer = null, openTries = 0;
+  const joinUrl = () => location.origin + location.pathname + "?room=" + S.code;
+  const onlineNames = () => Object.keys(S.teams).filter(n => conns[n] && conns[n].open);
 
   app.innerHTML = `
     <div class="host-wrap">
-      <main class="panel" id="stage"></main>
+      <main class="panel">
+        <div id="banner" class="banner hidden"></div>
+        <div id="media-area" class="media-area collapsed">
+          <div id="media-err" class="err hidden"></div>
+          <div class="yt-box">
+            <div class="slot" id="slot0"><div id="yt0"></div></div>
+            <div class="slot" id="slot1"><div id="yt1"></div></div>
+            <video class="slot" id="vid" playsinline></video>
+            <div class="audio-cover hidden" id="audio-cover"><div class="note">🎵</div><div>Écoutez bien…</div></div>
+          </div>
+        </div>
+        <div id="stage"></div>
+      </main>
       <aside class="panel">
         <h2>Équipes <span class="muted" id="team-count"></span></h2>
         <ul class="teams-list" id="teams"></ul>
+        <div class="tools">
+          <div id="mini-qr"></div>
+          <label class="btn secondary small">🎞 Fichiers médias (sans pub)
+            <input type="file" multiple accept="audio/*,video/*" id="media-files" class="hidden"></label>
+          <span class="muted" id="media-info"></span>
+          <button class="btn secondary small" id="restart">🔄 Nouvelle partie (mêmes équipes)</button>
+          <button class="btn warn small" id="reset">🗑 Tout réinitialiser (nouvelle salle)</button>
+        </div>
       </aside>
-    </div>
-    <div id="yt-holder" class="hidden"><div class="yt-box" id="yt-box"><div id="yt"></div>
-      <div class="audio-cover hidden" id="audio-cover"><div class="note">🎵</div><div>Écoutez bien…</div></div></div></div>`;
+    </div>`;
 
-  window.addEventListener("beforeunload", e => { if (Object.keys(S.teams).length) { e.preventDefault(); e.returnValue = ""; } });
-
-  // --- YouTube ---
-  window.onYouTubeIframeAPIReady = () => {
-    ytPlayer = new YT.Player("yt", {
-      width: "100%", height: "100%",
-      playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
-      events: {
-        onReady: () => { ytReady = true; },
-        onError: e => {
-          const box = $("#yt-err");
-          if (box) { box.textContent = (e.data === 101 || e.data === 150)
-            ? "⚠ Cette vidéo n'autorise pas la lecture intégrée. Choisis une autre vidéo."
-            : "⚠ Erreur YouTube (code " + e.data + ")."; box.classList.remove("hidden"); }
-        }
-      }
-    });
+  $("#media-files").onchange = e => {
+    for (const f of e.target.files) localFiles[f.name] = URL.createObjectURL(f);
+    renderMediaInfo(); render();
   };
-  const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
+  $("#restart").onclick = () => {
+    if (!confirm("Recommencer une partie ? Les scores repartent à zéro, les équipes restent connectées.")) return;
+    const teams = {}; for (const n in S.teams) teams[n] = { score: 0 };
+    S = Object.assign(fresh(S.code), { questions: S.questions, teams });
+    M.prepared = {}; save(); stopAll(); render(); broadcastState(); prepare(0);
+  };
+  $("#reset").onclick = () => {
+    if (!confirm("Tout effacer et ouvrir une nouvelle salle (nouveau QR code) ?")) return;
+    store(SAVE_KEY, null); location.reload();
+  };
+  window.addEventListener("beforeunload", e => { if (S.phase !== "lobby" && S.phase !== "end") { e.preventDefault(); e.returnValue = ""; } });
 
-  function playMedia(q, reveal) {
-    const m = q.media;
-    if (!m || !m.youtube) return;
-    $("#audio-cover").classList.toggle("hidden", !(m.audioOnly && !reveal));
-    if (!ytReady) { setTimeout(() => playMedia(q, reveal), 300); return; }
-    if (!reveal) ytPlayer.loadVideoById({ videoId: m.youtube, startSeconds: m.start || 0, endSeconds: m.end || undefined });
-  }
-  function stopMedia() { if (ytReady) ytPlayer.stopVideo(); }
-  function mountYT(target) {
-    const box = $("#yt-box");
-    if (target) target.appendChild(box); else $("#yt-holder").appendChild(box);
-  }
-
-  // --- Connexion PeerJS ---
+  /* ---------- Connexion (même code de salle après actualisation) ---------- */
+  function setBanner(html) { const b = $("#banner"); b.innerHTML = html; b.classList.toggle("hidden", !html); }
   function openRoom() {
-    S.code = randomCode(5);
-    S.peer = new Peer(PREFIX + S.code);
-    S.peer.on("open", () => renderLobby());
-    S.peer.on("error", err => {
-      if (err.type === "unavailable-id") { S.peer.destroy(); openRoom(); return; }
+    peer = new Peer(PREFIX + S.code);
+    peer.on("open", () => { openTries = 0; setBanner(""); });
+    peer.on("error", err => {
+      if (err.type === "unavailable-id") {
+        // Après une actualisation, l'ancienne connexion met quelques secondes à se libérer.
+        openTries++; safe(() => peer.destroy());
+        if (openTries <= 30) { setBanner(`Réouverture de la salle ${esc(S.code)}… (essai ${openTries}/30, l'ancienne connexion se libère)`); setTimeout(openRoom, 3000); }
+        else { setBanner(`Impossible de récupérer la salle ${esc(S.code)}. <button class="btn small" id="newcode">Prendre un nouveau code</button>`);
+               $("#newcode").onclick = () => { S.code = randomCode(5); save(); openTries = 0; render(); openRoom(); }; }
+        return;
+      }
       if (err.type === "peer-unavailable") return;
-      console.warn(err);
-      if (S.phase === "lobby") $("#stage").innerHTML = `<h2>Connexion impossible</h2><p class="muted">${esc(err.type || err)}</p><button class="btn" onclick="location.reload()">Réessayer</button>`;
+      if (["network", "server-error", "socket-error", "socket-closed", "disconnected"].includes(err.type)) {
+        setBanner("Connexion au service perdue, nouvel essai…");
+        setTimeout(() => { if (peer.destroyed || !peer.open) { safe(() => peer.destroy()); openRoom(); } }, 3000);
+        return;
+      }
+      toast("Réseau : " + err.type);
     });
-    S.peer.on("disconnected", () => { try { S.peer.reconnect(); } catch (e) {} });
-    S.peer.on("connection", conn => {
-      conn.on("data", d => onData(conn, d));
-      conn.on("close", () => {
-        if (conn.team && S.teams[conn.team] && S.teams[conn.team].conn === conn) { S.teams[conn.team].online = false; renderTeams(); }
-      });
+    peer.on("disconnected", () => setTimeout(() => safe(() => { if (!peer.destroyed) peer.reconnect(); }), 1000));
+    peer.on("connection", conn => {
+      conn.on("data", d => safe(() => onData(conn, d)));
+      conn.on("close", () => { if (conn.team && conns[conn.team] === conn) { delete conns[conn.team]; renderTeams(); renderCount(); } });
     });
   }
-  openRoom();
-
-  function send(conn, msg) { try { if (conn && conn.open) conn.send(msg); } catch (e) {} }
-  function sendTeam(name, msg) { const t = S.teams[name]; if (t) { t.last = msg; send(t.conn, msg); } }
-  function broadcast(fn) { for (const name in S.teams) sendTeam(name, typeof fn === "function" ? fn(name) : fn); }
 
   function onData(conn, d) {
     if (!d || typeof d !== "object") return;
     if (d.type === "join") {
-      const name = String(d.team || "").trim().slice(0, 24);
-      if (!name) return;
+      const name = String(d.team || "").trim().slice(0, 24); if (!name) return;
       if (!S.teams[name]) S.teams[name] = { score: 0 };
-      const t = S.teams[name];
-      if (t.conn && t.conn !== conn) try { t.conn.close(); } catch (e) {}
-      t.conn = conn; t.online = true; conn.team = name;
-      send(conn, { type: "welcome", team: name, score: t.score });
-      // Rejoint en cours de partie : on renvoie le dernier écran
-      if (S.phase === "question" && !S.answers[name]) send(conn, questionMsg());
-      else if (t.last && S.phase !== "lobby") send(conn, t.last);
-      renderTeams();
+      const old = conns[name]; conns[name] = conn; conn.team = name;
+      if (old && old !== conn) safe(() => old.close());
+      save(); sendState(name); renderTeams(); renderCount();
     }
     if (d.type === "answer") {
       const name = conn.team;
@@ -235,264 +230,378 @@ function startHost() {
       const choice = Number(d.choice);
       if (!(choice >= 0 && choice < S.questions[S.idx].options.length)) return;
       S.answers[name] = { choice, t: Date.now() - S.qStart };
-      sendTeam(name, { type: "ack" });
-      renderTeams(); renderAnswerCount();
-      const online = Object.keys(S.teams).filter(n => S.teams[n].online);
-      if (online.every(n => S.answers[n])) lock();
+      save(); sendState(name); renderTeams(); renderCount();
+      const on = onlineNames(); if (on.length && on.every(n => S.answers[n])) lock();
     }
   }
 
-  // --- Écrans ---
-  function renderLobby() {
-    const url = location.origin + location.pathname + "?room=" + S.code;
-    const qr = qrcode(0, "M"); qr.addData(url); qr.make();
-    $("#stage").innerHTML = `
-      <h1>🎤 Quiz inter-équipes</h1>
-      <div class="lobby">
-        <div class="qr">${qr.createImgTag(8, 0)}</div>
-        <div>
-          <p class="muted">Scannez le QR code avec votre téléphone</p>
-          <div class="room-code">${esc(S.code)}</div>
-          <p class="join-url muted">${esc(url)}</p>
-          <p class="muted"><span id="qcount">${S.questions.length}</span> questions chargées</p>
-          <label class="btn secondary" style="display:inline-block;margin-bottom:10px">📂 Charger un fichier de questions (JSON)
-            <input type="file" accept=".json,application/json" id="file" class="hidden"></label><br>
-          <button class="btn" id="start">▶ Lancer la partie</button>
-        </div>
-      </div>`;
-    $("#file").onchange = loadFile;
-    $("#start").onclick = () => launch(0);
-    renderTeams();
+  /* ---------- État envoyé aux téléphones (une seule source de vérité) ---------- */
+  function rankingList() { return Object.entries(S.teams).map(([team, t]) => ({ team, score: t.score })).sort((a, b) => b.score - a.score); }
+  function stateFor(name) {
+    const base = { team: name, score: S.teams[name].score };
+    const q = S.questions[S.idx];
+    if (S.phase === "question" || S.phase === "locked") {
+      if (S.answers[name]) return { ...base, type: "ack", idx: S.idx, choice: S.answers[name].choice };
+      if (S.phase === "locked") return { ...base, type: "locked", idx: S.idx };
+      return { ...base, type: "question", idx: S.idx, num: S.idx + 1, total: S.questions.length, text: q.text, options: q.options,
+               remaining: Math.max(0, Math.round((S.deadline - Date.now()) / 1000)) };
+    }
+    if (S.phase === "revealed") {
+      const r = rankingList(), a = S.answers[name];
+      return { ...base, type: "reveal", idx: S.idx, correct: q.answer, correctText: q.options[q.answer],
+               yourChoice: a ? a.choice : null, gained: (S.reveal.gains[name] || 0),
+               rank: r.findIndex(x => x.team === name) + 1, teams: r.length };
+    }
+    if (S.phase === "end") {
+      const r = rankingList();
+      return { ...base, type: "end", rank: r.findIndex(x => x.team === name) + 1, teams: r.length, podium: r.slice(0, 3) };
+    }
+    return { ...base, type: "wait" };
   }
+  function sendState(name) { const c = conns[name]; if (c && c.open) safe(() => c.send(stateFor(name))); }
+  function broadcastState() { for (const n in conns) sendState(n); }
+
+  /* ---------- Déroulé ---------- */
+  function launch(i) {
+    const q = S.questions[i];
+    S.idx = i; S.phase = "question"; S.answers = {}; S.reveal = null;
+    S.qStart = Date.now(); S.deadline = S.qStart + (q.duration || 20) * 1000;
+    save(); render(); play(i); broadcastState();
+  }
+  function lock() {
+    if (S.phase !== "question") return;
+    S.phase = "locked"; save(); render(); broadcastState();
+  }
+  function reveal() {
+    if (S.phase === "question") { S.phase = "locked"; }
+    if (S.phase !== "locked") return;
+    const q = S.questions[S.idx], durMs = (q.duration || 20) * 1000;
+    const counts = q.options.map(() => 0), gains = {};
+    for (const n in S.answers) {
+      const a = S.answers[n]; counts[a.choice]++;
+      gains[n] = a.choice === q.answer ? 500 + Math.round(500 * Math.max(0, 1 - a.t / durMs)) : 0;
+      if (S.teams[n]) S.teams[n].score += gains[n];
+    }
+    S.reveal = { counts, gains }; S.phase = "revealed";
+    save(); render(); broadcastState();
+    prepare(S.idx + 1);   // on précharge l'extrait suivant pendant l'explication
+  }
+  function skip() {
+    if (!confirm("Passer cette question sans attribuer de points ?")) return;
+    S.idx >= S.questions.length - 1 ? finish() : launch(S.idx + 1);
+  }
+  function finish() { S.phase = "end"; stopAll(); save(); render(); broadcastState(); }
+
+  /* ---------- Médias : 2 lecteurs YouTube en alternance + lecteur de fichiers ----------
+     Le lecteur « libre » charge l'extrait suivant en silence, en avance :
+     si YouTube place une pub, elle passe pendant ce préchargement, pas pendant le jeu. */
+  const vid = $("#vid");
+  const M = { yt: [null, null], ready: [false, false], queue: [[], []], prepared: {}, endTimer: null };
+  window.onYouTubeIframeAPIReady = () => {
+    [0, 1].forEach(k => {
+      M.yt[k] = new YT.Player("yt" + k, {
+        width: "100%", height: "100%", host: "https://www.youtube-nocookie.com",
+        playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
+        events: {
+          onReady: () => { M.ready[k] = true; M.queue[k].splice(0).forEach(f => safe(() => f(M.yt[k]))); },
+          onError: e => {
+            const target = Object.keys(M.prepared).find(j => M.prepared[j].slot === k);
+            if (target !== undefined) M.prepared[target].error = e.data;
+            const msg = (e.data === 101 || e.data === 150) ? "cette vidéo interdit la lecture intégrée" : "erreur YouTube " + e.data;
+            if (target !== undefined && +target === S.idx && S.phase !== "lobby") showErr(`⚠ Extrait indisponible (${msg}). Utilise « Passer la question » ou « Révéler ».`);
+            updateBadge();
+          }
+        }
+      });
+    });
+  };
+  const ys = document.createElement("script"); ys.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(ys);
+  function whenYT(k, f) { if (M.ready[k]) safe(() => f(M.yt[k])); else M.queue[k].push(f); }
+  function showErr(m) { const e = $("#media-err"); e.textContent = m; e.classList.toggle("hidden", !m); }
+  function showSlot(id) { ["slot0", "slot1", "vid"].forEach(s => $("#" + s).classList.toggle("active", s === id)); }
+  function stopEnd() { clearInterval(M.endTimer); M.endTimer = null; }
+  function stopAll() { stopEnd(); [0, 1].forEach(k => M.ready[k] && safe(() => M.yt[k].pauseVideo())); safe(() => vid.pause()); }
+  function watchEnd(getT, pause, end) {
+    stopEnd(); if (!end) return;
+    M.endTimer = setInterval(() => safe(() => { if (getT() >= end) { pause(); stopEnd(); } }), 250);
+  }
+
+  function prepare(i) {
+    const q = S.questions[i];
+    if (!q || !q.media || !q.media.youtube || M.prepared[i]) { updateBadge(); return; }
+    const k = i % 2, m = q.media, start = m.start || 0;
+    for (const j in M.prepared) if (M.prepared[j].slot === k) { clearInterval(M.prepared[j].watch); delete M.prepared[j]; }
+    const pr = M.prepared[i] = { slot: k, ready: false, watch: null };
+    whenYT(k, p => {
+      if (M.prepared[i] !== pr) return;
+      p.mute(); p.loadVideoById({ videoId: m.youtube, startSeconds: start });
+      const t0 = Date.now();
+      pr.watch = setInterval(() => safe(() => {
+        if (M.prepared[i] !== pr) { clearInterval(pr.watch); return; }
+        // Le vrai contenu a démarré (la pub éventuelle est passée) : on met en pause au début de l'extrait.
+        if (p.getPlayerState() === YT.PlayerState.PLAYING && p.getCurrentTime() >= start + 0.4) {
+          p.pauseVideo(); p.seekTo(start, true); pr.ready = true; clearInterval(pr.watch); updateBadge();
+        } else if (Date.now() - t0 > 120000) clearInterval(pr.watch);
+      }), 300);
+    });
+    updateBadge();
+  }
+
+  function play(i) {
+    stopEnd(); showErr("");
+    const q = S.questions[i];
+    if (!q || !q.media) { stopAll(); return; }
+    const m = q.media, start = m.start || 0;
+    if (m.youtube) {
+      const k = i % 2;
+      showSlot("slot" + k); safe(() => vid.pause());
+      if (M.ready[1 - k]) safe(() => M.yt[1 - k].pauseVideo());
+      whenYT(k, p => {
+        let pr = M.prepared[i];
+        if (pr) clearInterval(pr.watch);
+        p.unMute(); p.setVolume(100);
+        if (pr && pr.slot === k && !pr.error) { p.seekTo(start, true); p.playVideo(); }
+        else { M.prepared[i] = { slot: k, ready: false }; p.loadVideoById({ videoId: m.youtube, startSeconds: start }); }
+        watchEnd(() => p.getCurrentTime(), () => p.pauseVideo(), m.end);
+      });
+    } else if (m.src) {
+      showSlot("vid"); [0, 1].forEach(k => M.ready[k] && safe(() => M.yt[k].pauseVideo()));
+      const url = localFiles[m.src] || m.src;
+      if (vid.dataset.src !== url) { vid.src = url; vid.dataset.src = url; }
+      vid.onerror = () => showErr(`⚠ Fichier « ${m.src} » introuvable. Charge-le avec « Fichiers médias », ou passe la question.`);
+      const go = () => { vid.currentTime = start; vid.play().catch(e => showErr("Lecture impossible : " + e.message)); };
+      if (vid.readyState >= 1) go(); else vid.addEventListener("loadedmetadata", go, { once: true });
+      watchEnd(() => vid.currentTime, () => vid.pause(), m.end);
+    }
+  }
+
+  function updateBadge() {
+    const el = $("#ready-badge"); if (!el) return;
+    const target = S.phase === "lobby" ? 0 : S.phase === "revealed" ? S.idx + 1 : -1;
+    const q = S.questions[target];
+    if (!q || !q.media || !q.media.youtube) { el.textContent = ""; el.classList.add("hidden"); return; }
+    const p = M.prepared[target];
+    el.classList.remove("hidden");
+    el.textContent = `Extrait ${target + 1} : ` + (!p ? "—" : p.error ? "❌ indisponible" : p.ready ? "✅ prêt" : "⏳ préchargement (pub éventuelle)…");
+  }
+
+  /* ---------- Affichage ---------- */
+  function render() {
+    const q = S.questions[S.idx];
+    const inQ = ["question", "locked", "revealed"].includes(S.phase) && q;
+    $("#media-area").classList.toggle("collapsed", !(inQ && q.media));
+    $("#audio-cover").classList.toggle("hidden", !(inQ && q.media && q.media.audioOnly && S.phase !== "revealed"));
+    if (!inQ || !q.media) showErr("");
+    renderMiniQR();
+    const st = $("#stage");
+
+    if (S.phase === "lobby") {
+      const qr = qrcode(0, "M"); qr.addData(joinUrl()); qr.make();
+      st.innerHTML = `
+        <h1>🎤 Quiz inter-équipes</h1>
+        <div class="lobby">
+          <div class="qr">${qr.createImgTag(8, 0)}</div>
+          <div>
+            <p class="muted">Scannez le QR code avec votre téléphone</p>
+            <div class="room-code">${esc(S.code)}</div>
+            <p class="join-url muted">${esc(joinUrl())}</p>
+            <p class="muted">${S.questions.length} questions chargées</p>
+            <p><span class="badge hidden" id="ready-badge"></span></p>
+            <label class="btn secondary" style="margin-bottom:10px">📂 Charger un fichier de questions (JSON)
+              <input type="file" accept=".json,application/json" id="file" class="hidden"></label><br>
+            <button class="btn" id="start">▶ Lancer la partie</button>
+          </div>
+        </div>`;
+      $("#file").onchange = loadFile;
+      $("#start").onclick = () => launch(0);
+    }
+    else if (inQ) {
+      const rev = S.phase === "revealed";
+      const last = S.idx >= S.questions.length - 1;
+      st.innerHTML = `
+        <div class="q-head"><div class="muted">Question ${S.idx + 1} / ${S.questions.length}</div>
+          <span class="badge hidden" id="ready-badge"></span><div class="timer" id="timer"></div></div>
+        <div class="q-text">${esc(q.text)}</div>
+        <div class="options">${q.options.map((o, k) => `
+          <div class="opt c${k} ${rev && k !== q.answer ? "dim" : ""}"><span>${SHAPES[k] || ""} ${esc(o)}</span>
+          ${rev ? `<span class="count">${S.reveal.counts[k]}</span>` : ""}</div>`).join("")}</div>
+        <p class="muted" id="answered"></p>
+        <div class="controls">
+          ${q.media ? `<button class="btn secondary" id="replay">🔁 Rejouer l'extrait</button>` : ""}
+          ${rev ? `<button class="btn" id="next">${last ? "🏆 Classement final" : "Question suivante ➜"}</button>`
+                : `<button class="btn" id="reveal">Révéler la réponse</button>
+                   <button class="btn secondary" id="skip">⏭ Passer la question</button>`}
+        </div>`;
+      if (q.media) $("#replay").onclick = () => play(S.idx);
+      if (rev) $("#next").onclick = () => last ? finish() : launch(S.idx + 1);
+      else { $("#reveal").onclick = reveal; $("#skip").onclick = skip; }
+      tick(); renderCount();
+    }
+    else if (S.phase === "end") {
+      const r = rankingList();
+      st.innerHTML = `<h1>🏆 Classement final</h1>
+        <ol class="teams-list podium">${r.map((x, i) => `<li><span>${i + 1}. ${esc(x.team)}</span><span>${x.score} pts</span></li>`).join("")}</ol>`;
+    }
+    renderTeams(); updateBadge();
+  }
+
+  function renderMiniQR() {
+    const box = $("#mini-qr");
+    if (S.phase === "lobby") { box.innerHTML = ""; return; }
+    if (box.dataset.code === S.code && box.innerHTML) return;
+    const qr = qrcode(0, "M"); qr.addData(joinUrl()); qr.make();
+    box.dataset.code = S.code;
+    box.innerHTML = `<div class="qr small">${qr.createImgTag(4, 0)}</div><div class="muted" style="margin-top:6px">Salle <b>${esc(S.code)}</b></div>`;
+  }
+  function renderMediaInfo() {
+    const n = Object.keys(localFiles).length;
+    const missing = S.questions.filter(q => q.media && q.media.src && !/[/:]/.test(q.media.src) && !localFiles[q.media.src]).map(q => q.media.src);
+    $("#media-info").textContent = (n ? n + " fichier(s) chargé(s). " : "") + (missing.length ? "⚠ À charger : " + missing.join(", ") : "");
+  }
+  function renderCount() {
+    const el = $("#answered"); if (!el) return;
+    const n = Object.keys(S.answers).length, tot = onlineNames().length;
+    el.textContent = S.phase === "revealed" ? "" : `${n} / ${tot} équipe(s) connectée(s) ont répondu` + (S.phase === "locked" ? " — réponses verrouillées" : "");
+  }
+  function renderTeams() {
+    const list = $("#teams"); const r = rankingList();
+    $("#team-count").textContent = `(${r.length})`;
+    list.innerHTML = r.length ? r.map(x => {
+      const on = conns[x.team] && conns[x.team].open;
+      const ok = (S.phase === "question" || S.phase === "locked") && S.answers[x.team];
+      return `<li class="${on ? "" : "off"} ${ok ? "ok" : ""}"><span>${esc(x.team)}${on ? "" : " (déco)"}</span><span>${x.score}</span></li>`;
+    }).join("") : `<li class="muted">En attente des équipes…</li>`;
+  }
+  function tick() {
+    const el = $("#timer"); if (!el) return;
+    if (S.phase === "question") {
+      const left = Math.max(0, Math.ceil((S.deadline - Date.now()) / 1000));
+      el.textContent = left; if (left <= 0) lock();
+    } else el.textContent = S.phase === "locked" ? "⏱" : "";
+  }
+  setInterval(() => safe(tick), 250);
 
   function loadFile(e) {
     const f = e.target.files[0]; if (!f) return;
     f.text().then(txt => {
       const data = JSON.parse(txt);
       const qs = Array.isArray(data) ? data : data.questions;
-      if (!Array.isArray(qs) || !qs.length) throw new Error("Format inattendu");
-      qs.forEach((q, i) => { if (!q.text || !Array.isArray(q.options) || !(q.answer >= 0)) throw new Error("Question " + (i + 1) + " incomplète"); });
-      S.questions = qs; $("#qcount").textContent = qs.length;
+      if (!Array.isArray(qs) || !qs.length) throw new Error("format inattendu");
+      qs.forEach((q, i) => { if (!q.text || !Array.isArray(q.options) || !(q.answer >= 0 && q.answer < q.options.length)) throw new Error("question " + (i + 1) + " incomplète"); });
+      S.questions = qs; M.prepared = {}; save(); renderMediaInfo(); render(); prepare(0);
     }).catch(err => alert("Fichier invalide : " + err.message));
   }
 
-  function questionMsg() {
-    const q = S.questions[S.idx];
-    return { type: "question", idx: S.idx, num: S.idx + 1, total: S.questions.length,
-             text: q.text, options: q.options, remaining: Math.max(0, Math.round((S.deadline - Date.now()) / 1000)) };
-  }
-
-  function launch(i) {
-    S.idx = i; S.phase = "question"; S.answers = {};
-    const q = S.questions[i];
-    const dur = q.duration || 20;
-    S.qStart = Date.now(); S.deadline = S.qStart + dur * 1000;
-    $("#stage").innerHTML = `
-      <div class="q-head"><div class="muted">Question ${i + 1} / ${S.questions.length}</div><div class="timer" id="timer">${dur}</div></div>
-      <div class="yt-error hidden" id="yt-err"></div>
-      <div id="media-slot"></div>
-      <div class="q-text">${esc(q.text)}</div>
-      <div class="options">${q.options.map((o, k) => `<div class="opt c${k}" id="opt${k}"><span>${SHAPES[k] || ""} ${esc(o)}</span><span class="count hidden" id="cnt${k}">0</span></div>`).join("")}</div>
-      <p class="muted" id="answered"></p>
-      <div class="controls">
-        ${q.media && q.media.youtube ? `<button class="btn secondary" id="replay">🔁 Rejouer l'extrait</button>` : ""}
-        <button class="btn" id="reveal">Révéler la réponse</button>
-      </div>`;
-    if (q.media && q.media.youtube) { mountYT($("#media-slot")); playMedia(q, false); $("#replay").onclick = () => playMedia(q, false); }
-    else { mountYT(null); stopMedia(); }
-    $("#reveal").onclick = reveal;
-    broadcast(() => questionMsg());
-    renderTeams(); renderAnswerCount();
-    clearInterval(S.tick);
-    S.tick = setInterval(() => {
-      const left = Math.max(0, Math.ceil((S.deadline - Date.now()) / 1000));
-      const el = $("#timer"); if (el) el.textContent = left;
-      if (left <= 0) lock();
-    }, 200);
-  }
-
-  function renderAnswerCount() {
-    const el = $("#answered"); if (!el) return;
-    const n = Object.keys(S.answers).length, tot = Object.values(S.teams).filter(t => t.online).length;
-    el.textContent = `${n} / ${tot} équipe(s) ont répondu` + (S.phase === "locked" ? " — réponses verrouillées" : "");
-  }
-
-  function lock() {
-    if (S.phase !== "question") return;
-    S.phase = "locked"; clearInterval(S.tick);
-    const el = $("#timer"); if (el) el.textContent = "⏱";
-    broadcast({ type: "locked" });
-    renderAnswerCount();
-  }
-
-  function reveal() {
-    if (S.phase === "question") lock();
-    if (S.phase !== "locked") return;
-    S.phase = "revealed";
-    const q = S.questions[S.idx];
-    const durMs = (q.duration || 20) * 1000;
-    const counts = q.options.map(() => 0);
-    const gains = {};
-    for (const name in S.teams) {
-      const a = S.answers[name];
-      let g = 0;
-      if (a) { counts[a.choice]++; if (a.choice === q.answer) g = 500 + Math.round(500 * Math.max(0, 1 - a.t / durMs)); }
-      S.teams[name].score += g; gains[name] = g;
-    }
-    const ranking = rankingList();
-    q.options.forEach((_, k) => {
-      $("#opt" + k).classList.toggle("dim", k !== q.answer);
-      const c = $("#cnt" + k); c.textContent = counts[k]; c.classList.remove("hidden");
-    });
-    if (q.media && q.media.audioOnly) playMedia(q, true);   // on dévoile l'image
-    broadcast(name => ({
-      type: "reveal", correct: q.answer, correctText: q.options[q.answer],
-      yourChoice: S.answers[name] ? S.answers[name].choice : null,
-      gained: gains[name], score: S.teams[name].score,
-      rank: ranking.findIndex(r => r.team === name) + 1, teams: ranking.length
-    }));
-    const last = S.idx >= S.questions.length - 1;
-    $(".controls").innerHTML = `<button class="btn" id="next">${last ? "🏆 Classement final" : "Question suivante ➜"}</button>`;
-    $("#next").onclick = () => last ? finish() : launch(S.idx + 1);
-    renderTeams();
-  }
-
-  function rankingList() {
-    return Object.entries(S.teams).map(([team, t]) => ({ team, score: t.score })).sort((a, b) => b.score - a.score);
-  }
-
-  function finish() {
-    S.phase = "end"; stopMedia(); mountYT(null);
-    const r = rankingList();
-    $("#stage").innerHTML = `<h1>🏆 Classement final</h1>
-      <ol class="teams-list podium">${r.map((x, i) => `<li><span>${i + 1}. ${esc(x.team)}</span><span>${x.score} pts</span></li>`).join("")}</ol>
-      <div class="controls"><button class="btn secondary" onclick="location.reload()">Nouvelle partie</button></div>`;
-    broadcast(name => ({ type: "end", rank: r.findIndex(x => x.team === name) + 1, teams: r.length, score: S.teams[name].score, podium: r.slice(0, 3) }));
-  }
-
-  function renderTeams() {
-    const list = $("#teams"); if (!list) return;
-    const r = rankingList();
-    $("#team-count").textContent = `(${r.length})`;
-    list.innerHTML = r.length ? r.map(x => {
-      const t = S.teams[x.team];
-      const cls = [t.online ? "" : "off", (S.phase === "question" || S.phase === "locked") && S.answers[x.team] ? "ok" : ""].join(" ");
-      return `<li class="${cls}"><span>${esc(x.team)}${t.online ? "" : " (déco)"}</span><span>${x.score}</span></li>`;
-    }).join("") : `<li class="muted">En attente des équipes…</li>`;
-  }
+  /* ---------- Démarrage / reprise après actualisation ---------- */
+  openRoom();
+  render(); renderMediaInfo();
+  if (S.phase === "lobby") prepare(0);
+  else if (S.phase === "revealed") prepare(S.idx + 1);
+  else if (S.phase === "question" || S.phase === "locked") { prepare(S.idx); toast("Partie reprise. Clique « Rejouer l'extrait » si besoin."); }
 }
 
 /* =====================================================================
-   JOUEUR (téléphone)
+   JOUEUR (téléphone) — se reconnecte tout seul
    ===================================================================== */
 function startPlayer(code) {
-  let peer = null, conn = null, team = store("quiz-team") || "", score = 0, timer = null, current = null;
-
+  let peer = null, conn = null, team = store("quiz-team") || "", score = 0, timer = null, retryT = null, shown = "";
   app.innerHTML = `<div class="player"><div class="top"><span id="p-team"></span><span id="p-score"></span></div><div id="p-body" class="center"></div></div>`;
   const body = $("#p-body");
-
   function header() { $("#p-team").textContent = team ? "👥 " + team : ""; $("#p-score").textContent = team ? score + " pts" : ""; }
+  function screen(key, html, cls) { shown = key; clearInterval(timer); header(); body.className = cls || "center"; body.innerHTML = html; }
 
   function showJoin(msg) {
-    header();
-    body.className = "center";
-    body.innerHTML = `
-      <div class="big-emoji">🎤</div>
-      <h2>Rejoindre le quiz</h2>
-      <p class="muted">Salle ${esc(code)}</p>
+    screen("join", `
+      <div class="big-emoji">🎤</div><h2>Rejoindre le quiz</h2><p class="muted">Salle ${esc(code)}</p>
       ${msg ? `<p style="color:#ff7675">${esc(msg)}</p>` : ""}
       <input type="text" id="team" maxlength="24" placeholder="Nom de l'équipe" value="${esc(team)}">
-      <button class="btn" id="go" style="width:100%">C'est parti !</button>`;
-    $("#go").onclick = () => {
-      const v = $("#team").value.trim();
-      if (!v) return;
-      team = v; store("quiz-team", v); connect();
-    };
+      <button class="btn" id="go" style="width:100%">C'est parti !</button>`);
+    $("#go").onclick = () => { const v = $("#team").value.trim(); if (!v) return; team = v; store("quiz-team", v); connect(); };
   }
-
-  function wait(title, sub, emoji) {
-    header(); clearInterval(timer);
-    body.className = "center";
-    body.innerHTML = `<div class="big-emoji">${emoji || "⏳"}</div><h2>${esc(title)}</h2><p class="muted">${esc(sub || "")}</p>`;
+  function wait(title, sub, emoji, key) {
+    screen(key || "wait:" + title, `<div class="big-emoji">${emoji || "⏳"}</div><h2>${esc(title)}</h2><p class="muted">${esc(sub || "")}</p>
+      <button class="link" id="chg">Changer d'équipe</button>`);
+    $("#chg").onclick = () => { safe(() => conn && conn.close()); conn = null; clearTimeout(retryT); showJoin(); };
   }
 
   function connect() {
-    wait("Connexion…", "Salle " + code, "📡");
-    if (peer) try { peer.destroy(); } catch (e) {}
-    peer = new Peer();
-    peer.on("open", () => {
-      conn = peer.connect(PREFIX + code, { reliable: true });
-      conn.on("open", () => conn.send({ type: "join", team }));
-      conn.on("data", onData);
-      conn.on("close", () => showReconnect());
-    });
-    peer.on("error", err => {
-      if (err.type === "peer-unavailable") showJoin("Salle introuvable : l'animateur a-t-il bien la page ouverte ?");
-      else showReconnect();
-    });
+    clearTimeout(retryT);
+    if (shown === "join" || shown.startsWith("wait:Connexion")) wait("Connexion…", "Salle " + code, "📡", "wait:Connexion");
+    if (!peer || peer.destroyed) {
+      peer = new Peer();
+      peer.on("open", dial);
+      peer.on("disconnected", () => safe(() => { if (!peer.destroyed) peer.reconnect(); }));
+      peer.on("error", err => {
+        if (err.type === "peer-unavailable") lost("L'animateur n'est pas joignable, nouvel essai…");
+        else if (["network", "server-error", "socket-error", "socket-closed", "browser-incompatible"].includes(err.type)) { safe(() => peer.destroy()); lost("Réseau indisponible, nouvel essai…"); }
+      });
+    } else if (peer.open) dial();
   }
-
-  function showReconnect() {
-    clearInterval(timer);
-    body.className = "center";
-    body.innerHTML = `<div class="big-emoji">🔌</div><h2>Connexion perdue</h2><button class="btn" id="re">Se reconnecter</button>`;
-    $("#re").onclick = connect;
+  function dial() {
+    if (shown === "join") return;
+    const old = conn;
+    const c = conn = peer.connect(PREFIX + code, { reliable: true });
+    if (old) safe(() => old.close());
+    c.on("open", () => c.send({ type: "join", team }));
+    c.on("data", d => safe(() => onData(d)));
+    c.on("close", () => { if (c === conn) lost("Connexion perdue, reconnexion…"); });
+    setTimeout(() => { if (c === conn && !c.open) lost("L'animateur ne répond pas, nouvel essai…"); }, 8000);
+  }
+  function lost(msg) {
+    if (shown === "join") return;
+    wait(msg, "Pas d'inquiétude : votre équipe et vos points sont conservés.", "🔌", "lost");
+    clearTimeout(retryT); retryT = setTimeout(connect, 2500);
   }
 
   function onData(d) {
     if (!d || typeof d !== "object") return;
-    if (d.type === "welcome") { score = d.score; wait("Vous êtes dans la partie !", "Regardez l'écran principal, la première question arrive…", "✅"); }
+    if (typeof d.score === "number") score = d.score;
+    if (d.type === "wait") wait("Vous êtes dans la partie !", "Regardez l'écran principal, la partie va commencer…", "✅");
     if (d.type === "question") showQuestion(d);
-    if (d.type === "ack") wait("Réponse envoyée", "En attente des autres équipes…", "📨");
-    if (d.type === "locked" && current && body.querySelector(".p-options")) wait("Temps écoulé !", "Réponse non envoyée", "⌛");
+    if (d.type === "ack") wait("Réponse envoyée", "En attente des autres équipes…", "📨", "ack:" + d.idx);
+    if (d.type === "locked") wait("Temps écoulé !", "Aucune réponse envoyée", "⌛", "locked:" + d.idx);
     if (d.type === "reveal") showReveal(d);
     if (d.type === "end") showEnd(d);
+    header();
   }
 
   function showQuestion(d) {
-    current = d; header();
-    body.className = "";
-    body.style.cssText = "flex:1;display:flex;flex-direction:column";
-    body.innerHTML = `
+    if (shown === "q:" + d.idx) return;   // déjà affichée
+    screen("q:" + d.idx, `
       <div class="p-timer" id="pt">${d.remaining}</div>
       <div class="muted" style="text-align:center">Question ${d.num} / ${d.total}</div>
       <div class="p-question">${esc(d.text)}</div>
-      <div class="p-options">${d.options.map((o, k) => `<button class="c${k}" data-k="${k}"><span class="shape">${SHAPES[k] || ""}</span><span>${esc(o)}</span></button>`).join("")}</div>`;
+      <div class="p-options">${d.options.map((o, k) => `<button class="c${k}" data-k="${k}"><span class="shape">${SHAPES[k] || ""}</span><span>${esc(o)}</span></button>`).join("")}</div>`, "column");
     body.querySelectorAll(".p-options button").forEach(b => b.onclick = () => {
+      if (!conn || !conn.open) { toast("Pas de connexion, réessayez dans un instant"); return; }
       body.querySelectorAll(".p-options button").forEach(x => x.disabled = true);
+      b.classList.add("picked");
       conn.send({ type: "answer", idx: d.idx, choice: Number(b.dataset.k) });
       if (navigator.vibrate) navigator.vibrate(40);
     });
     let left = d.remaining;
-    clearInterval(timer);
     timer = setInterval(() => { left = Math.max(0, left - 1); const el = $("#pt"); if (el) el.textContent = left; }, 1000);
   }
-
   function showReveal(d) {
-    clearInterval(timer); score = d.score; header();
     const ok = d.yourChoice === d.correct;
-    body.className = "center"; body.style.cssText = "";
-    body.innerHTML = `
+    screen("rev:" + d.idx, `
       <div class="result ${ok ? "result-ok" : "result-ko"}">
         <div class="big-emoji">${ok ? "🎉" : (d.yourChoice === null ? "🤐" : "❌")}</div>
         <h2>${ok ? "Bonne réponse !" : (d.yourChoice === null ? "Pas de réponse" : "Raté…")}</h2>
         <p>Réponse : <b>${esc(d.correctText)}</b></p>
         <p style="font-size:28px;font-weight:800">+${d.gained} pts</p>
       </div>
-      <p>Vous êtes <b>${d.rank}${d.rank === 1 ? "er" : "e"}</b> sur ${d.teams}</p>`;
+      <p>Vous êtes <b>${d.rank}${d.rank === 1 ? "er" : "e"}</b> sur ${d.teams}</p>`);
   }
-
   function showEnd(d) {
-    clearInterval(timer); score = d.score; header();
-    body.className = "center"; body.style.cssText = "";
-    body.innerHTML = `
+    screen("end", `
       <div class="big-emoji">${d.rank === 1 ? "🏆" : d.rank <= 3 ? "🥇" : "👏"}</div>
       <h2>Partie terminée !</h2>
       <p style="font-size:22px">Classement : <b>${d.rank}${d.rank === 1 ? "er" : "e"}</b> sur ${d.teams}</p>
-      <p class="muted">${d.podium.map((p, i) => `${i + 1}. ${esc(p.team)} — ${p.score} pts`).join("<br>")}</p>`;
+      <p class="muted">${d.podium.map((p, i) => `${i + 1}. ${esc(p.team)} — ${p.score} pts`).join("<br>")}</p>`);
   }
 
-  if (team) connect(); else showJoin();
+  if (team) { shown = "wait:Connexion"; connect(); } else showJoin();
 }
 
 function randomCode(n) {
