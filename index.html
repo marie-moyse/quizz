@@ -43,10 +43,11 @@
   .badge { font-size: 14px; background: #2d3058; padding: 6px 10px; border-radius: 999px; }
   .media-area { margin-bottom: 18px; }
   /* Zone repliée : le lecteur reste chargé (préchargement) mais invisible */
-  .media-area.collapsed { height: 0; overflow: hidden; margin: 0; }
+  .media-area.collapsed { position: fixed; top: 0; left: 0; width: 480px; margin: 0; opacity: 0; pointer-events: none; z-index: -1; }
   .yt-box { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 14px; overflow: hidden; }
-  .slot { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
-  .slot.active { visibility: visible; }
+  .slot { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  .slot.active { z-index: 1; }
+  .audio-cover { z-index: 2; }
   .slot iframe { width: 100%; height: 100%; }
   .audio-cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle, #2d3058, #0b0c18); font-size: 26px; font-weight: 700; gap: 10px; }
   .audio-cover .note { font-size: 90px; animation: pulse 1s infinite alternate; }
@@ -148,8 +149,6 @@ function startHost() {
         <div id="media-area" class="media-area collapsed">
           <div id="media-err" class="err hidden"></div>
           <div class="yt-box">
-            <div class="slot" id="slot0"><div id="yt0"></div></div>
-            <div class="slot" id="slot1"><div id="yt1"></div></div>
             <video class="slot" id="vid" playsinline></video>
             <div class="audio-cover hidden" id="audio-cover"><div class="note">🎵</div><div>Écoutez bien…</div></div>
           </div>
@@ -178,7 +177,7 @@ function startHost() {
     if (!confirm("Recommencer une partie ? Les scores repartent à zéro, les équipes restent connectées.")) return;
     const teams = {}; for (const n in S.teams) teams[n] = { score: 0 };
     S = Object.assign(fresh(S.code), { questions: S.questions, teams });
-    M.prepared = {}; save(); stopAll(); render(); broadcastState(); prepare(0);
+    save(); stopAll(); render(); broadcastState();
   };
   $("#reset").onclick = () => {
     if (!confirm("Tout effacer et ouvrir une nouvelle salle (nouveau QR code) ?")) return;
@@ -270,7 +269,6 @@ function startHost() {
     S.qStart = 0; S.deadline = 0;
     if (!S.waitingClip) { S.qStart = Date.now(); S.deadline = S.qStart + (q.duration || 20) * 1000; }
     save(); render(); play(i); broadcastState();
-    prepare(i + 1);   // le lecteur libre précharge déjà l'extrait suivant (pub comprise), en silence
   }
   function startChrono() {
     if (S.phase !== "question" || !S.waitingClip) return;
@@ -294,7 +292,6 @@ function startHost() {
     }
     S.reveal = { counts, gains }; S.phase = "revealed";
     save(); render(); broadcastState();
-    prepare(S.idx + 1);   // on précharge l'extrait suivant pendant l'explication
   }
   function skip() {
     if (!confirm("Passer cette question sans attribuer de points ?")) return;
@@ -302,33 +299,65 @@ function startHost() {
   }
   function finish() { S.phase = "end"; stopAll(); save(); render(); broadcastState(); }
 
-  /* ---------- Médias : 2 lecteurs YouTube en alternance + lecteur de fichiers ----------
-     Le lecteur « libre » charge l'extrait suivant en silence, en avance :
-     si YouTube place une pub, elle passe pendant ce préchargement, pas pendant le jeu. */
+  /* ---------- Médias : un lecteur YouTube par question, tous préchargés au démarrage ----------
+     Chaque extrait est chargé en silence pendant que les équipes rejoignent la salle :
+     les pubs éventuelles passent à ce moment-là, puis l'extrait est mis en pause sur son début. */
   const vid = $("#vid");
-  const M = { yt: [null, null], ready: [false, false], queue: [[], []], prepared: {}, endTimer: null };
-  window.onYouTubeIframeAPIReady = () => {
-    [0, 1].forEach(k => {
-      M.yt[k] = new YT.Player("yt" + k, {
-        width: "100%", height: "100%", host: "https://www.youtube-nocookie.com",
-        playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
-        events: {
-          onReady: () => { M.ready[k] = true; M.queue[k].splice(0).forEach(f => safe(() => f(M.yt[k]))); },
-          onError: e => {
-            const target = Object.keys(M.prepared).find(j => M.prepared[j].slot === k);
-            if (target !== undefined) M.prepared[target].error = e.data;
-            const msg = (e.data === 101 || e.data === 150) ? "cette vidéo interdit la lecture intégrée" : "erreur YouTube " + e.data;
-            if (target !== undefined && +target === S.idx && S.phase !== "lobby") showErr(`⚠ Extrait indisponible (${msg}). Utilise « Passer la question » ou « Révéler ».`);
-            updateBadge();
-          }
-        }
-      });
-    });
-  };
+  const PARALLEL = 3;   // nombre de préchargements simultanés
+  const M = { api: false, players: {}, todo: [], endTimer: null, startWatch: null };
+  window.onYouTubeIframeAPIReady = () => { M.api = true; pump(); };
   const ys = document.createElement("script"); ys.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(ys);
-  function whenYT(k, f) { if (M.ready[k]) safe(() => f(M.yt[k])); else M.queue[k].push(f); }
+
+  const ytIdx = () => S.questions.map((q, i) => q.media && q.media.youtube ? i : -1).filter(i => i >= 0);
+  function preloadAll(from) {
+    ytIdx().filter(i => i >= (from || 0) && !M.players[i] && !M.todo.includes(i)).forEach(i => M.todo.push(i));
+    pump(); updateBadge();
+  }
+  function loadingCount() { return Object.values(M.players).filter(x => x.state === "loading").length; }
+  function pump() {
+    if (!M.api) return;
+    while (M.todo.length && loadingCount() < PARALLEL) createPlayer(M.todo.shift(), false);
+  }
+  function destroyAll() {
+    stopAll(); M.todo = [];
+    for (const i in M.players) { const x = M.players[i]; clearInterval(x.watch); safe(() => x.p.destroy()); x.el.remove(); }
+    M.players = {};
+  }
+  function createPlayer(i, playNow) {
+    const q = S.questions[i], m = q.media, start = m.start || 0;
+    const el = document.createElement("div"); el.className = "slot"; el.id = "slot-q" + i;
+    el.innerHTML = `<div id="yt-q${i}"></div>`;
+    $(".yt-box").insertBefore(el, $("#audio-cover"));
+    const x = M.players[i] = { p: null, el, state: "loading", error: null, watch: null, videoId: m.youtube };
+    const t0 = Date.now();
+    x.p = new YT.Player("yt-q" + i, {
+      width: "100%", height: "100%", videoId: m.youtube, host: "https://www.youtube-nocookie.com",
+      playerVars: { rel: 0, playsinline: 1, modestbranding: 1, start: Math.floor(start) },
+      events: {
+        onReady: () => safe(() => {
+          if (playNow) { x.state = "playing"; startPlayback(i); return; }
+          x.p.mute(); x.p.playVideo();
+          x.watch = setInterval(() => safe(() => {
+            if (x.state !== "loading") { clearInterval(x.watch); return; }
+            // Le vrai contenu a démarré (pub passée) : pause sur le début de l'extrait.
+            if (x.p.getPlayerState() === YT.PlayerState.PLAYING && x.p.getCurrentTime() >= start + 0.4) {
+              x.p.pauseVideo(); x.p.seekTo(start, true); x.state = "ready"; clearInterval(x.watch); updateBadge(); pump();
+            } else if (Date.now() - t0 > 150000) { x.state = "timeout"; clearInterval(x.watch); updateBadge(); pump(); }
+          }), 300);
+        }),
+        onError: e => {
+          clearInterval(x.watch); x.state = "error"; x.error = e.data;
+          const msg = (e.data === 101 || e.data === 150) ? "cette vidéo interdit la lecture intégrée" : "erreur YouTube " + e.data;
+          if (+i === S.idx && S.phase !== "lobby") showErr(`⚠ Extrait indisponible (${msg}). Utilise « Passer la question » ou « Révéler ».`);
+          updateBadge(); pump();
+        }
+      }
+    });
+    updateBadge();
+  }
+
   function showErr(m) { const e = $("#media-err"); e.textContent = m; e.classList.toggle("hidden", !m); }
-  function showSlot(id) { ["slot0", "slot1", "vid"].forEach(s => $("#" + s).classList.toggle("active", s === id)); }
+  function showSlot(id) { document.querySelectorAll(".yt-box .slot").forEach(s => s.classList.toggle("active", s.id === id)); }
   function stopEnd() { clearInterval(M.endTimer); M.endTimer = null; clearInterval(M.startWatch); M.startWatch = null; }
   // Détecte le vrai début de l'extrait : la vidéo joue ET le temps avance au-delà du début
   // (pendant une pub, le temps de la vidéo reste bloqué au point de départ).
@@ -338,31 +367,24 @@ function startHost() {
       if (getPlaying() && getT() >= start + 0.3) { clearInterval(M.startWatch); M.startWatch = null; startChrono(); }
     }), 250);
   }
-  function stopAll() { stopEnd(); [0, 1].forEach(k => M.ready[k] && safe(() => M.yt[k].pauseVideo())); safe(() => vid.pause()); }
+  function pauseAllYT(except) {
+    for (const i in M.players) if (+i !== except) { const x = M.players[i]; if (x.state !== "loading") safe(() => x.p.pauseVideo()); }
+  }
+  function stopAll() { stopEnd(); pauseAllYT(-1); safe(() => vid.pause()); }
   function watchEnd(getT, pause, end) {
     stopEnd(); if (!end) return;
     M.endTimer = setInterval(() => safe(() => { if (getT() >= end) { pause(); stopEnd(); } }), 250);
   }
 
-  function prepare(i) {
-    const q = S.questions[i];
-    if (!q || !q.media || !q.media.youtube || M.prepared[i]) { updateBadge(); return; }
-    const k = i % 2, m = q.media, start = m.start || 0;
-    for (const j in M.prepared) if (M.prepared[j].slot === k) { clearInterval(M.prepared[j].watch); delete M.prepared[j]; }
-    const pr = M.prepared[i] = { slot: k, ready: false, watch: null };
-    whenYT(k, p => {
-      if (M.prepared[i] !== pr) return;
-      p.mute(); p.loadVideoById({ videoId: m.youtube, startSeconds: start });
-      const t0 = Date.now();
-      pr.watch = setInterval(() => safe(() => {
-        if (M.prepared[i] !== pr) { clearInterval(pr.watch); return; }
-        // Le vrai contenu a démarré (la pub éventuelle est passée) : on met en pause au début de l'extrait.
-        if (p.getPlayerState() === YT.PlayerState.PLAYING && p.getCurrentTime() >= start + 0.4) {
-          p.pauseVideo(); p.seekTo(start, true); pr.ready = true; clearInterval(pr.watch); updateBadge();
-        } else if (Date.now() - t0 > 120000) clearInterval(pr.watch);
-      }), 300);
-    });
-    updateBadge();
+  function startPlayback(i) {
+    const x = M.players[i], m = S.questions[i].media, start = m.start || 0;
+    clearInterval(x.watch);
+    x.p.unMute(); x.p.setVolume(100);
+    if (x.state === "ready" || x.state === "played") x.p.seekTo(start, true);
+    x.state = "played";
+    x.p.playVideo();
+    watchEnd(() => x.p.getCurrentTime(), () => x.p.pauseVideo(), m.end);
+    watchStart(() => x.p.getPlayerState() === YT.PlayerState.PLAYING, () => x.p.getCurrentTime(), start);
   }
 
   function play(i) {
@@ -371,20 +393,16 @@ function startHost() {
     if (!q || !q.media) { stopAll(); return; }
     const m = q.media, start = m.start || 0;
     if (m.youtube) {
-      const k = i % 2;
-      showSlot("slot" + k); safe(() => vid.pause());
-      if (M.ready[1 - k]) safe(() => M.yt[1 - k].pauseVideo());
-      whenYT(k, p => {
-        let pr = M.prepared[i];
-        if (pr) clearInterval(pr.watch);
-        p.unMute(); p.setVolume(100);
-        if (pr && pr.slot === k && !pr.error) { p.seekTo(start, true); p.playVideo(); }
-        else { M.prepared[i] = { slot: k, ready: false }; p.loadVideoById({ videoId: m.youtube, startSeconds: start }); }
-        watchEnd(() => p.getCurrentTime(), () => p.pauseVideo(), m.end);
-        watchStart(() => p.getPlayerState() === YT.PlayerState.PLAYING, () => p.getCurrentTime(), start);
-      });
+      safe(() => vid.pause()); pauseAllYT(i);
+      const x = M.players[i];
+      if (x && x.state === "error") { showSlot("slot-q" + i); showErr("⚠ Extrait indisponible. Utilise « Passer la question » ou « Révéler »."); return; }
+      if (x && x.p && x.p.getPlayerState) { showSlot("slot-q" + i); startPlayback(i); return; }
+      // Pas encore créé (ou API pas prête) : on le crée tout de suite en priorité.
+      M.todo = M.todo.filter(j => j !== i);
+      const go = () => { if (!M.players[i]) createPlayer(i, true); showSlot("slot-q" + i); };
+      if (M.api) go(); else { const t = setInterval(() => { if (M.api) { clearInterval(t); go(); } }, 200); }
     } else if (m.src) {
-      showSlot("vid"); [0, 1].forEach(k => M.ready[k] && safe(() => M.yt[k].pauseVideo()));
+      showSlot("vid"); pauseAllYT(-1);
       const url = localFiles[m.src] || m.src;
       if (vid.dataset.src !== url) { vid.src = url; vid.dataset.src = url; }
       vid.onerror = () => showErr(`⚠ Fichier « ${m.src} » introuvable. Charge-le avec « Fichiers médias », ou passe la question.`);
@@ -397,12 +415,15 @@ function startHost() {
 
   function updateBadge() {
     const el = $("#ready-badge"); if (!el) return;
-    const target = S.phase === "lobby" ? 0 : S.idx + 1;
-    const q = S.questions[target];
-    if (!q || !q.media || !q.media.youtube) { el.textContent = ""; el.classList.add("hidden"); return; }
-    const p = M.prepared[target];
+    const all = ytIdx().filter(i => S.phase === "lobby" || i > S.idx);
+    if (!all.length) { el.textContent = ""; el.classList.add("hidden"); return; }
+    const st = i => (M.players[i] || {}).state;
+    const ready = all.filter(i => st(i) === "ready").length;
+    const bad = all.filter(i => st(i) === "error" || st(i) === "timeout").map(i => "Q" + (i + 1));
     el.classList.remove("hidden");
-    el.textContent = `Extrait ${target + 1} : ` + (!p ? "—" : p.error ? "❌ indisponible" : p.ready ? "✅ prêt" : "⏳ préchargement (pub éventuelle)…");
+    el.textContent = (ready === all.length ? "✅ " : "⏳ ") + `Extraits préchargés : ${ready} / ${all.length}`
+      + (ready < all.length - bad.length ? " (pubs en cours de passage…)" : "")
+      + (bad.length ? ` — ❌ problème : ${bad.join(", ")}` : "");
   }
 
   /* ---------- Affichage ---------- */
@@ -510,16 +531,15 @@ function startHost() {
       const qs = Array.isArray(data) ? data : data.questions;
       if (!Array.isArray(qs) || !qs.length) throw new Error("format inattendu");
       qs.forEach((q, i) => { if (!q.text || !Array.isArray(q.options) || !(q.answer >= 0 && q.answer < q.options.length)) throw new Error("question " + (i + 1) + " incomplète"); });
-      S.questions = qs; M.prepared = {}; save(); renderMediaInfo(); render(); prepare(0);
+      S.questions = qs; destroyAll(); save(); renderMediaInfo(); render(); preloadAll(0);
     }).catch(err => alert("Fichier invalide : " + err.message));
   }
 
   /* ---------- Démarrage / reprise après actualisation ---------- */
   openRoom();
   render(); renderMediaInfo();
-  if (S.phase === "lobby") prepare(0);
-  else if (S.phase === "revealed") prepare(S.idx + 1);
-  else if (S.phase === "question" || S.phase === "locked") { prepare(S.idx); toast("Partie reprise. Clique « Rejouer l'extrait » si besoin."); }
+  preloadAll(S.phase === "lobby" ? 0 : S.idx);
+  if (S.phase === "question" || S.phase === "locked") toast("Partie reprise. Clique « Rejouer l'extrait » si besoin.");
 }
 
 /* =====================================================================
