@@ -229,7 +229,7 @@ function startHost() {
       if (!name || S.phase !== "question" || d.idx !== S.idx || S.answers[name]) return;
       const choice = Number(d.choice);
       if (!(choice >= 0 && choice < S.questions[S.idx].options.length)) return;
-      S.answers[name] = { choice, t: Date.now() - S.qStart };
+      S.answers[name] = { choice, t: S.waitingClip ? 0 : Math.max(0, Date.now() - S.qStart) };
       save(); sendState(name); renderTeams(); renderCount();
       const on = onlineNames(); if (on.length && on.every(n => S.answers[n])) lock();
     }
@@ -244,7 +244,7 @@ function startHost() {
       if (S.answers[name]) return { ...base, type: "ack", idx: S.idx, choice: S.answers[name].choice };
       if (S.phase === "locked") return { ...base, type: "locked", idx: S.idx };
       return { ...base, type: "question", idx: S.idx, num: S.idx + 1, total: S.questions.length, text: q.text, options: q.options,
-               remaining: Math.max(0, Math.round((S.deadline - Date.now()) / 1000)) };
+               remaining: S.waitingClip ? null : Math.max(0, Math.round((S.deadline - Date.now()) / 1000)) };
     }
     if (S.phase === "revealed") {
       const r = rankingList(), a = S.answers[name];
@@ -265,8 +265,18 @@ function startHost() {
   function launch(i) {
     const q = S.questions[i];
     S.idx = i; S.phase = "question"; S.answers = {}; S.reveal = null;
-    S.qStart = Date.now(); S.deadline = S.qStart + (q.duration || 20) * 1000;
+    // Avec un extrait : le chrono attend que l'extrait joue vraiment (après une éventuelle pub).
+    S.waitingClip = !!(q.media && (q.media.youtube || q.media.src));
+    S.qStart = 0; S.deadline = 0;
+    if (!S.waitingClip) { S.qStart = Date.now(); S.deadline = S.qStart + (q.duration || 20) * 1000; }
     save(); render(); play(i); broadcastState();
+    prepare(i + 1);   // le lecteur libre précharge déjà l'extrait suivant (pub comprise), en silence
+  }
+  function startChrono() {
+    if (S.phase !== "question" || !S.waitingClip) return;
+    const q = S.questions[S.idx];
+    S.waitingClip = false; S.qStart = Date.now(); S.deadline = S.qStart + (q.duration || 20) * 1000;
+    save(); render(); broadcastState();
   }
   function lock() {
     if (S.phase !== "question") return;
@@ -319,7 +329,15 @@ function startHost() {
   function whenYT(k, f) { if (M.ready[k]) safe(() => f(M.yt[k])); else M.queue[k].push(f); }
   function showErr(m) { const e = $("#media-err"); e.textContent = m; e.classList.toggle("hidden", !m); }
   function showSlot(id) { ["slot0", "slot1", "vid"].forEach(s => $("#" + s).classList.toggle("active", s === id)); }
-  function stopEnd() { clearInterval(M.endTimer); M.endTimer = null; }
+  function stopEnd() { clearInterval(M.endTimer); M.endTimer = null; clearInterval(M.startWatch); M.startWatch = null; }
+  // Détecte le vrai début de l'extrait : la vidéo joue ET le temps avance au-delà du début
+  // (pendant une pub, le temps de la vidéo reste bloqué au point de départ).
+  function watchStart(getPlaying, getT, start) {
+    clearInterval(M.startWatch);
+    M.startWatch = setInterval(() => safe(() => {
+      if (getPlaying() && getT() >= start + 0.3) { clearInterval(M.startWatch); M.startWatch = null; startChrono(); }
+    }), 250);
+  }
   function stopAll() { stopEnd(); [0, 1].forEach(k => M.ready[k] && safe(() => M.yt[k].pauseVideo())); safe(() => vid.pause()); }
   function watchEnd(getT, pause, end) {
     stopEnd(); if (!end) return;
@@ -363,6 +381,7 @@ function startHost() {
         if (pr && pr.slot === k && !pr.error) { p.seekTo(start, true); p.playVideo(); }
         else { M.prepared[i] = { slot: k, ready: false }; p.loadVideoById({ videoId: m.youtube, startSeconds: start }); }
         watchEnd(() => p.getCurrentTime(), () => p.pauseVideo(), m.end);
+        watchStart(() => p.getPlayerState() === YT.PlayerState.PLAYING, () => p.getCurrentTime(), start);
       });
     } else if (m.src) {
       showSlot("vid"); [0, 1].forEach(k => M.ready[k] && safe(() => M.yt[k].pauseVideo()));
@@ -372,12 +391,13 @@ function startHost() {
       const go = () => { vid.currentTime = start; vid.play().catch(e => showErr("Lecture impossible : " + e.message)); };
       if (vid.readyState >= 1) go(); else vid.addEventListener("loadedmetadata", go, { once: true });
       watchEnd(() => vid.currentTime, () => vid.pause(), m.end);
+      watchStart(() => !vid.paused, () => vid.currentTime, start);
     }
   }
 
   function updateBadge() {
     const el = $("#ready-badge"); if (!el) return;
-    const target = S.phase === "lobby" ? 0 : S.phase === "revealed" ? S.idx + 1 : -1;
+    const target = S.phase === "lobby" ? 0 : S.idx + 1;
     const q = S.questions[target];
     if (!q || !q.media || !q.media.youtube) { el.textContent = ""; el.classList.add("hidden"); return; }
     const p = M.prepared[target];
@@ -429,12 +449,13 @@ function startHost() {
         <div class="controls">
           ${q.media ? `<button class="btn secondary" id="replay">🔁 Rejouer l'extrait</button>` : ""}
           ${rev ? `<button class="btn" id="next">${last ? "🏆 Classement final" : "Question suivante ➜"}</button>`
-                : `<button class="btn" id="reveal">Révéler la réponse</button>
+                : `${S.phase === "question" && S.waitingClip ? `<button class="btn secondary" id="force">⏱ Démarrer le chrono</button>` : ""}
+                   <button class="btn" id="reveal">Révéler la réponse</button>
                    <button class="btn secondary" id="skip">⏭ Passer la question</button>`}
         </div>`;
       if (q.media) $("#replay").onclick = () => play(S.idx);
       if (rev) $("#next").onclick = () => last ? finish() : launch(S.idx + 1);
-      else { $("#reveal").onclick = reveal; $("#skip").onclick = skip; }
+      else { $("#reveal").onclick = reveal; $("#skip").onclick = skip; if ($("#force")) $("#force").onclick = startChrono; }
       tick(); renderCount();
     }
     else if (S.phase === "end") {
@@ -474,6 +495,7 @@ function startHost() {
   }
   function tick() {
     const el = $("#timer"); if (!el) return;
+    if (S.phase === "question" && S.waitingClip) { el.innerHTML = `<span style="font-size:18px">🎵 chrono en attente de l'extrait…</span>`; return; }
     if (S.phase === "question") {
       const left = Math.max(0, Math.ceil((S.deadline - Date.now()) / 1000));
       el.textContent = left; if (left <= 0) lock();
@@ -566,9 +588,11 @@ function startPlayer(code) {
   }
 
   function showQuestion(d) {
-    if (shown === "q:" + d.idx) return;   // déjà affichée
-    screen("q:" + d.idx, `
-      <div class="p-timer" id="pt">${d.remaining}</div>
+    const waiting = d.remaining === null;
+    const key = "q:" + d.idx + (waiting ? ":w" : "");
+    if (shown === key) return;   // déjà affichée
+    screen(key, `
+      <div class="p-timer" id="pt">${waiting ? "🎵 Écoutez l'extrait…" : d.remaining}</div>
       <div class="muted" style="text-align:center">Question ${d.num} / ${d.total}</div>
       <div class="p-question">${esc(d.text)}</div>
       <div class="p-options">${d.options.map((o, k) => `<button class="c${k}" data-k="${k}"><span class="shape">${SHAPES[k] || ""}</span><span>${esc(o)}</span></button>`).join("")}</div>`, "column");
@@ -579,6 +603,7 @@ function startPlayer(code) {
       conn.send({ type: "answer", idx: d.idx, choice: Number(b.dataset.k) });
       if (navigator.vibrate) navigator.vibrate(40);
     });
+    if (waiting) return;
     let left = d.remaining;
     timer = setInterval(() => { left = Math.max(0, left - 1); const el = $("#pt"); if (el) el.textContent = left; }, 1000);
   }
