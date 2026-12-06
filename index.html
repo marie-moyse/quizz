@@ -43,13 +43,19 @@
   .badge { font-size: 14px; background: #2d3058; padding: 6px 10px; border-radius: 999px; }
   .media-area { margin-bottom: 18px; }
   /* Zone repliée : le lecteur reste chargé (préchargement) mais invisible */
-  .media-area.collapsed { position: fixed; top: 0; left: 0; width: 480px; margin: 0; opacity: 0; pointer-events: none; z-index: -1; }
+  .media-area.collapsed { height: 0; overflow: hidden; margin: 0; }
   .yt-box { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 14px; overflow: hidden; }
-  .slot { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
-  .slot.active { z-index: 1; }
-  .audio-cover { z-index: 2; }
-  .slot iframe { width: 100%; height: 100%; }
-  .audio-cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle, #2d3058, #0b0c18); font-size: 26px; font-weight: 700; gap: 10px; }
+  #vid { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+  #vid.active { display: block; }
+  .yt-tile { position: fixed; z-index: 40; background: #000; border-radius: 8px; overflow: hidden; transition: filter .2s; }
+  .yt-tile iframe { width: 100%; height: 100%; display: block; }
+  .yt-tile.loading { width: 200px; height: 200px; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+  .yt-tile.loading.blur { filter: blur(12px) brightness(.6); }
+  .yt-tile.loading:hover { filter: none; }
+  .yt-tile.parked { left: 0; top: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; z-index: -1; }
+  .yt-tile.active { z-index: 50; border-radius: 14px; }
+  #tray-label { position: fixed; right: 12px; bottom: 220px; z-index: 41; font-size: 13px; background: #2d3058; padding: 4px 8px; border-radius: 8px; }
+  .audio-cover { position: fixed; z-index: 51; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle, #2d3058, #0b0c18); font-size: 26px; font-weight: 700; gap: 10px; }
   .audio-cover .note { font-size: 90px; animation: pulse 1s infinite alternate; }
   @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.15); } }
   .options { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -149,7 +155,7 @@ function startHost() {
         <div id="media-area" class="media-area collapsed">
           <div id="media-err" class="err hidden"></div>
           <div class="yt-box">
-            <video class="slot" id="vid" playsinline></video>
+            <video id="vid" playsinline></video>
             <div class="audio-cover hidden" id="audio-cover"><div class="note">🎵</div><div>Écoutez bien…</div></div>
           </div>
         </div>
@@ -163,6 +169,7 @@ function startHost() {
           <label class="btn secondary small">🎞 Fichiers médias (sans pub)
             <input type="file" multiple accept="audio/*,video/*" id="media-files" class="hidden"></label>
           <span class="muted" id="media-info"></span>
+          <button class="btn secondary small" id="blur-btn"></button>
           <button class="btn secondary small" id="restart">🔄 Nouvelle partie (mêmes équipes)</button>
           <button class="btn warn small" id="reset">🗑 Tout réinitialiser (nouvelle salle)</button>
         </div>
@@ -299,14 +306,24 @@ function startHost() {
   }
   function finish() { S.phase = "end"; stopAll(); save(); render(); broadcastState(); }
 
-  /* ---------- Médias : un lecteur YouTube par question, tous préchargés au démarrage ----------
-     Chaque extrait est chargé en silence pendant que les équipes rejoignent la salle :
-     les pubs éventuelles passent à ce moment-là, puis l'extrait est mis en pause sur son début. */
+  /* ---------- Médias : un lecteur YouTube par question, préchargés en miniatures ----------
+     Les extraits se chargent dans des miniatures floutées (200×200, taille minimale imposée par YouTube)
+     en bas à droite de l'écran. Les pubs y passent pendant l'accueil ; survoler une miniature
+     la rend nette pour cliquer « Passer ». Prêt = mis en pause sur le début de l'extrait.
+     Au moment de jouer, la miniature est agrandie sur la zone vidéo (sans être rechargée). */
   const vid = $("#vid");
-  const PARALLEL = 3;   // nombre de préchargements simultanés
-  const M = { api: false, players: {}, todo: [], endTimer: null, startWatch: null };
+  const PARALLEL = 3;   // nombre de miniatures en préchargement en même temps
+  const M = { api: false, players: {}, todo: [], endTimer: null, startWatch: null, active: null,
+              blur: store("quiz-blur") !== "0" };
   window.onYouTubeIframeAPIReady = () => { M.api = true; pump(); };
   const ys = document.createElement("script"); ys.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(ys);
+  const trayLabel = document.createElement("div"); trayLabel.id = "tray-label"; trayLabel.className = "hidden";
+  trayLabel.textContent = "Préchargement des extraits — survolez une miniature pour passer une pub";
+  document.body.appendChild(trayLabel);
+  const blurBtn = $("#blur-btn");
+  const syncBlurBtn = () => blurBtn.textContent = "🌫 Flou des miniatures : " + (M.blur ? "oui" : "non");
+  blurBtn.onclick = () => { M.blur = !M.blur; store("quiz-blur", M.blur ? "1" : "0"); syncBlurBtn(); layout(); };
+  syncBlurBtn();
 
   const ytIdx = () => S.questions.map((q, i) => q.media && q.media.youtube ? i : -1).filter(i => i >= 0);
   function preloadAll(from) {
@@ -317,33 +334,35 @@ function startHost() {
   function pump() {
     if (!M.api) return;
     while (M.todo.length && loadingCount() < PARALLEL) createPlayer(M.todo.shift(), false);
+    layout();
   }
   function destroyAll() {
-    stopAll(); M.todo = [];
+    stopAll(); M.todo = []; M.active = null;
     for (const i in M.players) { const x = M.players[i]; clearInterval(x.watch); safe(() => x.p.destroy()); x.el.remove(); }
-    M.players = {};
+    M.players = {}; layout();
   }
   function createPlayer(i, playNow) {
     const q = S.questions[i], m = q.media, start = m.start || 0;
-    const el = document.createElement("div"); el.className = "slot"; el.id = "slot-q" + i;
-    el.innerHTML = `<div id="yt-q${i}"></div>`;
-    $(".yt-box").insertBefore(el, $("#audio-cover"));
-    const x = M.players[i] = { p: null, el, state: "loading", error: null, watch: null, videoId: m.youtube };
+    const el = document.createElement("div"); el.className = "yt-tile"; el.innerHTML = `<div id="yt-q${i}"></div>`;
+    document.body.appendChild(el);   // ne sera plus jamais déplacé dans la page (sinon YouTube recharge)
+    const x = M.players[i] = { p: null, el, state: "loading", error: null, watch: null };
     const t0 = Date.now();
     x.p = new YT.Player("yt-q" + i, {
-      width: "100%", height: "100%", videoId: m.youtube, host: "https://www.youtube-nocookie.com",
+      width: "100%", height: "100%", videoId: m.youtube,
       playerVars: { rel: 0, playsinline: 1, modestbranding: 1, start: Math.floor(start) },
       events: {
         onReady: () => safe(() => {
-          if (playNow) { x.state = "playing"; startPlayback(i); return; }
+          if (playNow) { startPlayback(i); return; }
           x.p.mute(); x.p.playVideo();
           x.watch = setInterval(() => safe(() => {
             if (x.state !== "loading") { clearInterval(x.watch); return; }
             // Le vrai contenu a démarré (pub passée) : pause sur le début de l'extrait.
             if (x.p.getPlayerState() === YT.PlayerState.PLAYING && x.p.getCurrentTime() >= start + 0.4) {
               x.p.pauseVideo(); x.p.seekTo(start, true); x.state = "ready"; clearInterval(x.watch); updateBadge(); pump();
-            } else if (Date.now() - t0 > 150000) { x.state = "timeout"; clearInterval(x.watch); updateBadge(); pump(); }
-          }), 300);
+            } else if (x.p.getPlayerState() === YT.PlayerState.PAUSED || x.p.getPlayerState() === YT.PlayerState.CUED) {
+              x.p.playVideo();   // relance si le navigateur ou la pub a mis en pause
+            } else if (Date.now() - t0 > 180000) { x.state = "timeout"; clearInterval(x.watch); updateBadge(); pump(); }
+          }), 400);
         }),
         onError: e => {
           clearInterval(x.watch); x.state = "error"; x.error = e.data;
@@ -353,11 +372,33 @@ function startHost() {
         }
       }
     });
-    updateBadge();
+    updateBadge(); layout();
   }
 
+  // Place chaque lecteur : agrandi sur la zone vidéo s'il est joué, miniature s'il précharge, rangé sinon.
+  function layout() {
+    const area = $("#media-area"), box = $(".yt-box").getBoundingClientRect();
+    const showBox = !area.classList.contains("collapsed") && box.width > 0;
+    const rect = el => Object.assign(el.style, { left: box.left + "px", top: box.top + "px", width: box.width + "px", height: box.height + "px", right: "", bottom: "" });
+    let k = 0;
+    for (const i in M.players) {
+      const x = M.players[i], el = x.el;
+      if (+i === M.active && showBox) { el.className = "yt-tile active"; rect(el); }
+      else if (x.state === "loading") {
+        el.className = "yt-tile loading" + (M.blur ? " blur" : "");
+        Object.assign(el.style, { left: "", top: "", width: "", height: "", right: (12 + k * 212) + "px", bottom: "12px" }); k++;
+      }
+      else { el.className = "yt-tile parked"; el.removeAttribute("style"); }
+    }
+    trayLabel.classList.toggle("hidden", k === 0);
+    const cover = $("#audio-cover");
+    if (!cover.classList.contains("hidden") && showBox) rect(cover);
+    vid.classList.toggle("active", M.active === "vid");
+  }
+  setInterval(() => safe(layout), 200);
+  window.addEventListener("resize", () => safe(layout));
+
   function showErr(m) { const e = $("#media-err"); e.textContent = m; e.classList.toggle("hidden", !m); }
-  function showSlot(id) { document.querySelectorAll(".yt-box .slot").forEach(s => s.classList.toggle("active", s.id === id)); }
   function stopEnd() { clearInterval(M.endTimer); M.endTimer = null; clearInterval(M.startWatch); M.startWatch = null; }
   // Détecte le vrai début de l'extrait : la vidéo joue ET le temps avance au-delà du début
   // (pendant une pub, le temps de la vidéo reste bloqué au point de départ).
@@ -379,30 +420,32 @@ function startHost() {
   function startPlayback(i) {
     const x = M.players[i], m = S.questions[i].media, start = m.start || 0;
     clearInterval(x.watch);
+    M.active = i; layout();
     x.p.unMute(); x.p.setVolume(100);
-    if (x.state === "ready" || x.state === "played") x.p.seekTo(start, true);
+    if (x.state !== "loading") x.p.seekTo(start, true);
     x.state = "played";
     x.p.playVideo();
     watchEnd(() => x.p.getCurrentTime(), () => x.p.pauseVideo(), m.end);
     watchStart(() => x.p.getPlayerState() === YT.PlayerState.PLAYING, () => x.p.getCurrentTime(), start);
+    pump();
   }
 
   function play(i) {
     stopEnd(); showErr("");
     const q = S.questions[i];
-    if (!q || !q.media) { stopAll(); return; }
+    if (!q || !q.media) { stopAll(); M.active = null; layout(); return; }
     const m = q.media, start = m.start || 0;
     if (m.youtube) {
       safe(() => vid.pause()); pauseAllYT(i);
       const x = M.players[i];
-      if (x && x.state === "error") { showSlot("slot-q" + i); showErr("⚠ Extrait indisponible. Utilise « Passer la question » ou « Révéler »."); return; }
-      if (x && x.p && x.p.getPlayerState) { showSlot("slot-q" + i); startPlayback(i); return; }
-      // Pas encore créé (ou API pas prête) : on le crée tout de suite en priorité.
-      M.todo = M.todo.filter(j => j !== i);
-      const go = () => { if (!M.players[i]) createPlayer(i, true); showSlot("slot-q" + i); };
+      if (x && x.state === "error") { M.active = null; layout(); showErr("⚠ Extrait indisponible. Utilise « Passer la question » ou « Révéler »."); return; }
+      if (x && x.p && x.p.getPlayerState) { startPlayback(i); return; }
+      // Pas encore créé : on le crée tout de suite, en grand (une pub peut alors s'afficher).
+      M.todo = M.todo.filter(j => j !== i); M.active = i;
+      const go = () => { if (!M.players[i]) createPlayer(i, true); };
       if (M.api) go(); else { const t = setInterval(() => { if (M.api) { clearInterval(t); go(); } }, 200); }
     } else if (m.src) {
-      showSlot("vid"); pauseAllYT(-1);
+      M.active = "vid"; pauseAllYT(-1); layout();
       const url = localFiles[m.src] || m.src;
       if (vid.dataset.src !== url) { vid.src = url; vid.dataset.src = url; }
       vid.onerror = () => showErr(`⚠ Fichier « ${m.src} » introuvable. Charge-le avec « Fichiers médias », ou passe la question.`);
@@ -422,7 +465,7 @@ function startHost() {
     const bad = all.filter(i => st(i) === "error" || st(i) === "timeout").map(i => "Q" + (i + 1));
     el.classList.remove("hidden");
     el.textContent = (ready === all.length ? "✅ " : "⏳ ") + `Extraits préchargés : ${ready} / ${all.length}`
-      + (ready < all.length - bad.length ? " (pubs en cours de passage…)" : "")
+      + (ready < all.length - bad.length ? " (pubs en cours, voir miniatures en bas à droite)" : "")
       + (bad.length ? ` — ❌ problème : ${bad.join(", ")}` : "");
   }
 
@@ -484,7 +527,7 @@ function startHost() {
       st.innerHTML = `<h1>🏆 Classement final</h1>
         <ol class="teams-list podium">${r.map((x, i) => `<li><span>${i + 1}. ${esc(x.team)}</span><span>${x.score} pts</span></li>`).join("")}</ol>`;
     }
-    renderTeams(); updateBadge();
+    renderTeams(); updateBadge(); safe(layout);
   }
 
   function renderMiniQR() {
