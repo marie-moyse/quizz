@@ -1,0 +1,188 @@
+{
+  "questions": [
+    {
+      "text": "In Spain, what do people traditionally eat at the stroke of midnight on New Year's Eve for good luck?",
+      "type": "single",
+      "options": [
+        "12 small cakes",
+        "12 olives",
+        "12 grapes",
+        "12 almonds"
+      ],
+      "answer": 2,
+      "image": "img/q01.svg",
+      "duration": 30
+    },
+    {
+      "text": "In Poland, the traditional Christmas Eve supper called Wigilia features how many dishes?",
+      "type": "number",
+      "answer": 12,
+      "tolerance": 3,
+      "image": "img/q02.svg",
+      "duration": 30
+    },
+    {
+      "text": "Why is the Christmas Eve dinner in Poland traditionally meat-free?",
+      "type": "single",
+      "options": [
+        "To honor the animals",
+        "To remember the Nativity",
+        "It's a fasting tradition",
+        "Fish was more available"
+      ],
+      "answer": 1,
+      "image": "img/q03.svg",
+      "duration": 30
+    },
+    {
+      "text": "In France, a 'bûche de Noël' is a traditional dessert. What does it look like?",
+      "type": "single",
+      "options": [
+        "A reindeer",
+        "A star",
+        "A yule log",
+        "A Christmas tree"
+      ],
+      "answer": 2,
+      "image": "img/q04.svg",
+      "duration": 30
+    },
+    {
+      "text": "A colleague brings a 'Galette des Rois' to the office in January. What should you look for in your slice?",
+      "type": "single",
+      "options": [
+        "A special written message",
+        "A different colored filling",
+        "A tiny charm or bean",
+        "A hidden coin for luck"
+      ],
+      "answer": 2,
+      "image": "img/q05.svg",
+      "duration": 30
+    },
+    {
+      "text": "In Portugal, what is the name of the traditional Christmas cake, which is a type of fruitcake?",
+      "type": "single",
+      "options": [
+        "Bolo Rei",
+        "Pastel de Nata",
+        "Folar de Páscoa",
+        "Pão de Ló"
+      ],
+      "answer": 0,
+      "image": "img/q06.svg",
+      "duration": 30
+    },
+    {
+      "text": "True or false: In the Czech Republic, a Christmas tradition involves throwing a shoe over your shoulder.",
+      "type": "tf",
+      "options": [
+        "True",
+        "False"
+      ],
+      "answer": 0,
+      "image": "img/q07.svg",
+      "duration": 30
+    },
+    {
+      "text": "If a single Czech woman's thrown shoe lands with the toe pointing to the door, what does tradition say will happen?",
+      "type": "single",
+      "options": [
+        "She will be very lucky",
+        "She will get married",
+        "She will receive a visitor",
+        "She will travel far"
+      ],
+      "answer": 1,
+      "image": "img/q08.svg",
+      "duration": 30
+    },
+    {
+      "text": "Which of these are traditional Christmas market treats you might find in Europe?",
+      "type": "multi",
+      "options": [
+        "Mulled wine",
+        "Roasted chestnuts",
+        "Iced coffee",
+        "Pumpkin pie"
+      ],
+      "answer": [
+        0,
+        1
+      ],
+      "image": "img/q09.svg",
+      "duration": 30
+    },
+    {
+      "text": "In many European countries, who is the gift-bringer who accompanies Saint Nicholas to deal with naughty children?",
+      "type": "multi",
+      "options": [
+        "Grinch",
+        "Jack Frost",
+        "Père Fouettard",
+        "Krampus"
+      ],
+      "answer": [
+        2,
+        3
+      ],
+      "image": "img/q10.svg",
+      "duration": 30
+    },
+    {
+      "text": "Why do many Christmas traditions involve light, such as candles and festive displays?",
+      "type": "multi",
+      "options": [
+        "To symbolize hope and warmth",
+        "To celebrate the winter solstice",
+        "To make shopping easier",
+        "To guide the gift-bringers"
+      ],
+      "answer": [
+        0,
+        1
+      ],
+      "image": "img/q11.svg",
+      "duration": 30
+    },
+    {
+      "text": "If you wanted to wish someone 'Merry Christmas' in Polish, what would you say?",
+      "type": "single",
+      "options": [
+        "Feliz Navidad",
+        "Veselé Vánoce",
+        "Joyeux Noël",
+        "Wesołych Świąt"
+      ],
+      "answer": 3,
+      "image": "img/q12.svg",
+      "duration": 30
+    },
+    {
+      "text": "What is the main reason the 'poinsettia' plant is so popular at Christmas?",
+      "type": "single",
+      "options": [
+        "It has a festive scent",
+        "Its red and green colors",
+        "It only blooms in winter",
+        "It's easy to care for"
+      ],
+      "answer": 1,
+      "image": "img/q13.svg",
+      "duration": 30
+    },
+    {
+      "text": "You see a movie where a child sets a trap on Christmas Eve. Who are they most likely trying to catch?",
+      "type": "single",
+      "options": [
+        "The Tooth Fairy",
+        "The Easter Bunny",
+        "A ghost",
+        "Santa Claus"
+      ],
+      "answer": 3,
+      "image": "img/q14.svg",
+      "duration": 30
+    }
+  ]
+}
