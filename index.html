@@ -133,6 +133,7 @@ const DEFAULT_QUESTIONS = [
     ],
     "answer": 2,
     "image": "img/q01.svg",
+    "photo": "https://pubcrawl.madrid/wp-content/uploads/2021/12/new1-1536x1023.jpg",
     "duration": 30
   },
   {
@@ -146,6 +147,7 @@ const DEFAULT_QUESTIONS = [
     ],
     "answer": 2,
     "image": "img/q05.svg",
+    "photo": "https://emmaduckworthbakes.com/wp-content/uploads/2024/01/Galette-de-Rois.jpg",
     "duration": 30
   },
   {
@@ -159,6 +161,7 @@ const DEFAULT_QUESTIONS = [
     ],
     "answer": 0,
     "image": "img/q06.svg",
+    "photo": "https://static.wixstatic.com/media/10ad20_816c951492494a85a9b0e20f7cb204c0~mv2.jpg/v1/fill/w_835,h_556,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/10ad20_816c951492494a85a9b0e20f7cb204c0~mv2.jpg",
     "duration": 30
   },
   {
@@ -172,6 +175,7 @@ const DEFAULT_QUESTIONS = [
     ],
     "answer": 1,
     "image": "img/q07.svg",
+    "photo": "https://encrypted-tbn3.gstatic.com/images?q=tbn:ANd9GcR0PsbUKw-uZdsmYK5se9WB8sQ8PI5a1LT4gJwCbMh9HmMvlrmHVJE8kim14-c",
     "duration": 30
   },
   {
@@ -188,6 +192,7 @@ const DEFAULT_QUESTIONS = [
       1
     ],
     "image": "img/q09.svg",
+    "photo": "img/div2/q5.jpg",
     "duration": 30
   },
   {
@@ -204,23 +209,25 @@ const DEFAULT_QUESTIONS = [
       1
     ],
     "image": "img/q11.svg",
+    "photo": "img/div2/q6.jpg",
     "duration": 30
   },
   {
-    "text": "What is the main reason the 'poinsettia' plant is so popular at Christmas?",
+    "text": "What is the name of the traditional German Christmas bread filled with dried fruit, nuts, and marzipan, and coated in powdered sugar?",
     "type": "single",
     "options": [
-      "It has a festive scent",
-      "Its red and green colors",
-      "It only blooms in winter",
-      "It's easy to care for"
+      "Panettone",
+      "Stollen",
+      "Lebkuchen",
+      "Aletria"
     ],
     "answer": 1,
-    "image": "img/q13.svg",
+    "image": "img/q09.svg",
+    "photo": "img/div2/q7.jpg",
     "duration": 30
   },
   {
-    "text": "In Italian folklore, what is La Befana—the figure who delivers gifts to children on the night of January 5th—traditionally depicted as?",
+    "text": "In Italian folklore, what is La Befana—the figure who delivers gifts to children on the night of January 5th traditionally depicted as?",
     "type": "single",
     "options": [
       "A flying reindeer with a golden bell",
@@ -230,6 +237,8 @@ const DEFAULT_QUESTIONS = [
     ],
     "answer": 1,
     "image": "img/c26_befana.svg",
+    "photo": "img/div2/q8.jpg",
+    "photoAt": "reveal",
     "duration": 30
   },
   {
@@ -243,6 +252,7 @@ const DEFAULT_QUESTIONS = [
     ],
     "answer": 0,
     "image": "img/c26_turkey.svg",
+    "photo": "img/div2/q9.jpg",
     "duration": 30
   }
 ];
@@ -321,8 +331,8 @@ if (roomParam) startPlayer(roomParam.toUpperCase()); else startHost();
    ANIMATEUR
    ===================================================================== */
 function startHost() {
-  const SAVE_KEY = "quiz-host-v4";
-  const fresh = code => ({ code: code || randomCode(5), questions: DEFAULT_QUESTIONS, setTitle: "Christmas Quizz 2026 - Europe Division 1", idx: -1, phase: "lobby",
+  const SAVE_KEY = "quiz-host-v5";
+  const fresh = code => ({ code: code || randomCode(5), questions: DEFAULT_QUESTIONS, setTitle: "Christmas Quizz 2026 questions validées", idx: -1, phase: "lobby",
                            teams: {}, answers: {}, qStart: 0, deadline: 0, reveal: null, waitingClip: false });
   let S = (() => { try { const s = JSON.parse(store(SAVE_KEY)); return s && s.code && s.questions ? s : null; } catch (e) { return null; } })() || fresh();
   const save = () => store(SAVE_KEY, JSON.stringify(S));
@@ -694,17 +704,13 @@ function startHost() {
             <p class="join-url muted">${esc(joinUrl())}</p>
             <p><b>${esc(S.setTitle || "Default questions")}</b> — ${S.questions.length} questions loaded</p>
             <p><span class="badge hidden" id="ready-badge"></span> <span class="badge hidden" id="photo-badge"></span></p>
-            <div class="set-picker">
-              <label class="muted" for="set">Question set:</label>
-              <select id="set"><option>Loading the list…</option></select>
-            </div>
             <label class="link" style="cursor:pointer;display:inline-block;margin:8px 0 14px">…or load a JSON file from this computer
               <input type="file" accept=".json,application/json" id="file" class="hidden"></label><br>
             <button class="btn" id="start">▶ Start the game</button>
           </div>
         </div>`;
       $("#file").onchange = loadFile;
-      fillSetList(); checkPhotos();
+      checkPhotos();
       $("#start").onclick = () => launch(0);
     }
     else if (inQ) {
@@ -807,21 +813,6 @@ function startHost() {
       im.onload = () => { ok++; show(); }; im.onerror = () => { bad.push(x.i); bad.sort((a, b) => a - b); show(); }; im.src = x.src; });
     show();
   }
-  function fillSetList() {
-    const sel = $("#set"); if (!sel) return;
-    fetch("questions/index.json", { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(list => {
-      if (!$("#set")) return;
-      sel.innerHTML = `<option value="">— choose a question set —</option>` + list.map(s =>
-        `<option value="${esc(s.file)}" ${s.title === S.setTitle ? "selected" : ""}>${esc(s.title)} (${s.count} questions)</option>`).join("");
-      sel.onchange = () => {
-        const s = list.find(x => x.file === sel.value); if (!s) return;
-        fetch("questions/" + s.file, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-          .then(data => applyQuestions(Array.isArray(data) ? data : data.questions, s.title))
-          .catch(err => alert("Could not load this set: " + err.message));
-      };
-    }).catch(() => { sel.innerHTML = `<option>No list available (open the page from GitHub Pages)</option>`; sel.disabled = true; });
-  }
-
   function loadFile(e) {
     const f = e.target.files[0]; if (!f) return;
     f.text().then(txt => {
