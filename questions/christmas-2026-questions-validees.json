@@ -1,0 +1,138 @@
+{
+  "title": "Christmas Quizz 2026 questions validées",
+  "questions": [
+    {
+      "text": "In Spain, what do people traditionally eat at the stroke of midnight on New Year's Eve for good luck?",
+      "type": "single",
+      "options": [
+        "12 small cakes",
+        "12 olives",
+        "12 grapes",
+        "12 almonds"
+      ],
+      "answer": 2,
+      "image": "img/q01.svg",
+      "photo": "https://pubcrawl.madrid/wp-content/uploads/2021/12/new1-1536x1023.jpg",
+      "duration": 30
+    },
+    {
+      "text": "A colleague brings a 'Galette des Rois' to the office in January. What should you look for in your slice?",
+      "type": "single",
+      "options": [
+        "A special written message",
+        "A different colored filling",
+        "A tiny charm or bean",
+        "A hidden coin for luck"
+      ],
+      "answer": 2,
+      "image": "img/q05.svg",
+      "photo": "https://emmaduckworthbakes.com/wp-content/uploads/2024/01/Galette-de-Rois.jpg",
+      "duration": 30
+    },
+    {
+      "text": "In Portugal, what is the name of the traditional Christmas cake, which is a type of fruitcake?",
+      "type": "single",
+      "options": [
+        "Bolo Rei",
+        "Pastel de Nata",
+        "Folar de Páscoa",
+        "Pão de Ló"
+      ],
+      "answer": 0,
+      "image": "img/q06.svg",
+      "photo": "https://static.wixstatic.com/media/10ad20_816c951492494a85a9b0e20f7cb204c0~mv2.jpg/v1/fill/w_835,h_556,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/10ad20_816c951492494a85a9b0e20f7cb204c0~mv2.jpg",
+      "duration": 30
+    },
+    {
+      "text": "In the Czech Republic, what is the traditional main dish eaten for Christmas Eve dinner?",
+      "type": "single",
+      "options": [
+        "Roast goose with red cabbage",
+        "Fried carp with potato salad",
+        "Stuffed turkey with cranberry sauce",
+        "Glazed ham with mashed potatoes"
+      ],
+      "answer": 1,
+      "image": "img/q07.svg",
+      "photo": "https://encrypted-tbn3.gstatic.com/images?q=tbn:ANd9GcR0PsbUKw-uZdsmYK5se9WB8sQ8PI5a1LT4gJwCbMh9HmMvlrmHVJE8kim14-c",
+      "duration": 30
+    },
+    {
+      "text": "Which of these are traditional Christmas market treats you might find in Europe?",
+      "type": "multi",
+      "options": [
+        "Mulled wine",
+        "Roasted chestnuts",
+        "Iced coffee",
+        "Pumpkin pie"
+      ],
+      "answer": [
+        0,
+        1
+      ],
+      "image": "img/q09.svg",
+      "photo": "img/div2/q5.jpg",
+      "duration": 30
+    },
+    {
+      "text": "Why do many Christmas traditions involve light, such as candles and festive displays?",
+      "type": "multi",
+      "options": [
+        "To symbolize hope and warmth",
+        "To celebrate the winter solstice",
+        "To make shopping easier",
+        "To guide the gift-bringers"
+      ],
+      "answer": [
+        0,
+        1
+      ],
+      "image": "img/q11.svg",
+      "photo": "img/div2/q6.jpg",
+      "duration": 30
+    },
+    {
+      "text": "What is the name of the traditional German Christmas bread filled with dried fruit, nuts, and marzipan, and coated in powdered sugar?",
+      "type": "single",
+      "options": [
+        "Panettone",
+        "Stollen",
+        "Lebkuchen",
+        "Aletria"
+      ],
+      "answer": 1,
+      "image": "img/q09.svg",
+      "photo": "img/div2/q7.jpg",
+      "duration": 30
+    },
+    {
+      "text": "In Italian folklore, what is La Befana—the figure who delivers gifts to children on the night of January 5th traditionally depicted as?",
+      "type": "single",
+      "options": [
+        "A flying reindeer with a golden bell",
+        "A kind-hearted old witch riding a broomstick",
+        "A wooden nutcracker prince",
+        "A cheerful baker carrying panettone"
+      ],
+      "answer": 1,
+      "image": "img/c26_befana.svg",
+      "photo": "img/div2/q8.jpg",
+      "photoAt": "reveal",
+      "duration": 30
+    },
+    {
+      "text": "In Turkey, what fruit is traditionally smashed on the doorstep at midnight on New Year's Eve to bring good luck and abundance for the coming year?",
+      "type": "single",
+      "options": [
+        "A pomegranate",
+        "A watermelon",
+        "An orange",
+        "A fig"
+      ],
+      "answer": 0,
+      "image": "img/c26_turkey.svg",
+      "photo": "img/div2/q9.jpg",
+      "duration": 30
+    }
+  ]
+}

@@ -83,7 +83,12 @@
   .center { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 16px; }
   .column { flex: 1; display: flex; flex-direction: column; }
   .big-emoji { font-size: 80px; }
-  .p-img { height: 110px; border-radius: 14px; background: center / cover no-repeat; margin-bottom: 10px; flex-shrink: 0; }
+  .p-img { height: 110px; border-radius: 14px; background: center / cover no-repeat; margin-bottom: 10px; flex-shrink: 0; overflow: hidden; }
+  .p-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .p-photo { width: 100%; max-height: 170px; object-fit: cover; border-radius: 14px; margin-bottom: 10px; }
+  .q-row { display: flex; gap: 22px; align-items: flex-start; }
+  .q-row .q-text { flex: 1; }
+  .q-photo { width: 38%; max-height: 300px; object-fit: cover; border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.5); margin: 8px 0 18px; }
   .p-question { font-size: 21px; font-weight: 800; line-height: 1.3; margin-bottom: 12px; text-align: center; }
   .p-hint { text-align: center; margin-bottom: 10px; }
   .p-hint span { background: #f1c40f; color: #14162b; font-weight: 800; padding: 4px 10px; border-radius: 999px; font-size: 14px; }
@@ -433,11 +438,12 @@ function startHost() {
       if (S.phase === "locked") return { ...base, type: "locked", idx: S.idx };
       return { ...base, type: "question", idx: S.idx, num: S.idx + 1, total: S.questions.length, text: q.text,
                qtype: qType(q), options: q.options || [], image: q.image || null,
+               photo: q.photo && q.photoAt !== "reveal" ? q.photo : null,
                remaining: S.waitingClip ? null : Math.max(0, Math.round((S.deadline - Date.now()) / 1000)) };
     }
     if (S.phase === "revealed") {
       const r = rankingList(), a = S.answers[name], res = S.reveal.results[name];
-      return { ...base, type: "reveal", idx: S.idx, correctText: correctText(q),
+      return { ...base, type: "reveal", idx: S.idx, correctText: correctText(q), photo: q.photo || null,
                yourText: a ? answerText(q, a.choice) : null, status: res ? res.status : "none", gained: res ? res.pts : 0,
                rank: r.findIndex(x => x.team === name) + 1, teams: r.length };
     }
@@ -687,7 +693,7 @@ function startHost() {
             <div class="room-code">${esc(S.code)}</div>
             <p class="join-url muted">${esc(joinUrl())}</p>
             <p><b>${esc(S.setTitle || "Default questions")}</b> — ${S.questions.length} questions loaded</p>
-            <p><span class="badge hidden" id="ready-badge"></span></p>
+            <p><span class="badge hidden" id="ready-badge"></span> <span class="badge hidden" id="photo-badge"></span></p>
             <div class="set-picker">
               <label class="muted" for="set">Question set:</label>
               <select id="set"><option>Loading the list…</option></select>
@@ -698,7 +704,7 @@ function startHost() {
           </div>
         </div>`;
       $("#file").onchange = loadFile;
-      fillSetList();
+      fillSetList(); checkPhotos();
       $("#start").onclick = () => launch(0);
     }
     else if (inQ) {
@@ -723,7 +729,8 @@ function startHost() {
       st.innerHTML = `
         <div class="q-head"><div class="muted">Question ${S.idx + 1} / ${S.questions.length}</div>
           <span class="badge hidden" id="ready-badge"></span><div class="timer" id="timer"></div></div>
-        <div class="q-text">${esc(q.text)}</div>
+        <div class="q-row"><div class="q-text">${esc(q.text)}</div>
+          ${q.photo && (rev || q.photoAt !== "reveal") ? `<img class="q-photo" src="${esc(q.photo)}" referrerpolicy="no-referrer" alt="" onerror="this.remove()">` : ""}</div>
         ${t === "multi" ? `<div class="hint">☑ Several answers possible — all must be right</div>` : ""}
         ${body}
         <p class="muted" id="answered"></p>
@@ -788,6 +795,17 @@ function startHost() {
   function applyQuestions(qs, title) {
     S.questions = validateQuestions(qs); S.setTitle = title || "";
     destroyAll(); save(); renderMediaInfo(); render(); preloadAll(0);
+  }
+  // Vérifie à l'avance que chaque photo s'affiche (les liens vers d'autres sites peuvent être bloqués)
+  function checkPhotos() {
+    const list = S.questions.map((q, i) => ({ i, src: q.photo })).filter(x => x.src);
+    const el = $("#photo-badge"); if (!el || !list.length) return;
+    let ok = 0; const bad = [];
+    const show = () => { if (!$("#photo-badge")) return; el.classList.remove("hidden");
+      el.textContent = (ok === list.length ? "✅" : bad.length ? "⚠️" : "⏳") + ` Photos: ${ok} / ${list.length}` + (bad.length ? " — not loading: " + bad.map(i => "Q" + (i + 1)).join(", ") : ""); };
+    list.forEach(x => { const im = new Image(); im.referrerPolicy = "no-referrer";
+      im.onload = () => { ok++; show(); }; im.onerror = () => { bad.push(x.i); bad.sort((a, b) => a - b); show(); }; im.src = x.src; });
+    show();
   }
   function fillSetList() {
     const sel = $("#set"); if (!sel) return;
@@ -913,7 +931,7 @@ function startPlayer(code) {
                  ${t === "multi" ? `<button class="btn p-submit" id="submit" disabled>Submit answers</button>` : ""}`;
     }
     screen(key, `
-      ${d.image ? `<div class="p-img" style="background-image:url('${esc(d.image)}')"></div>` : ""}
+      ${d.photo || d.image ? `<div class="p-img" style="${d.image ? `background-image:url('${esc(d.image)}')` : ""}">${d.photo ? `<img src="${esc(d.photo)}" referrerpolicy="no-referrer" alt="" onerror="this.remove()">` : ""}</div>` : ""}
       <div class="p-timer" id="pt">${waiting ? "🎵 Listen to the clip…" : "⏱ " + d.remaining}</div>
       <div class="muted" style="text-align:center;font-size:14px">Question ${d.num} / ${d.total}</div>
       <div class="p-question">${esc(d.text)}</div>
@@ -943,6 +961,7 @@ function startPlayer(code) {
     const look = { correct: ["result-ok", "🎉", "Correct!"], partial: ["result-partial", "👍", "Close!"],
                    wrong: ["result-ko", "❌", "Wrong…"], none: ["result-ko", "🤐", "No answer"] }[d.status] || ["result-ko", "❌", "Wrong…"];
     screen("rev:" + d.idx, `
+      ${d.photo ? `<img class="p-photo" src="${esc(d.photo)}" referrerpolicy="no-referrer" alt="" onerror="this.remove()">` : ""}
       <div class="result ${look[0]}">
         <div class="big-emoji">${look[1]}</div>
         <h2>${look[2]}</h2>
