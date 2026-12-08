@@ -129,40 +129,6 @@ const DEFAULT_QUESTIONS = [
     "duration": 30
   },
   {
-    "text": "In Poland, the traditional Christmas Eve supper called Wigilia features how many dishes?",
-    "type": "number",
-    "answer": 12,
-    "tolerance": 3,
-    "image": "img/q02.svg",
-    "duration": 30
-  },
-  {
-    "text": "Why is the Christmas Eve dinner in Poland traditionally meat-free?",
-    "type": "single",
-    "options": [
-      "To honor the animals",
-      "To remember the Nativity",
-      "It's a fasting tradition",
-      "Fish was more available"
-    ],
-    "answer": 1,
-    "image": "img/q03.svg",
-    "duration": 30
-  },
-  {
-    "text": "In France, a 'bûche de Noël' is a traditional dessert. What does it look like?",
-    "type": "single",
-    "options": [
-      "A reindeer",
-      "A star",
-      "A yule log",
-      "A Christmas tree"
-    ],
-    "answer": 2,
-    "image": "img/q04.svg",
-    "duration": 30
-  },
-  {
     "text": "A colleague brings a 'Galette des Rois' to the office in January. What should you look for in your slice?",
     "type": "single",
     "options": [
@@ -189,27 +155,16 @@ const DEFAULT_QUESTIONS = [
     "duration": 30
   },
   {
-    "text": "True or false: In the Czech Republic, a Christmas tradition involves throwing a shoe over your shoulder.",
-    "type": "tf",
-    "options": [
-      "True",
-      "False"
-    ],
-    "answer": 0,
-    "image": "img/q07.svg",
-    "duration": 30
-  },
-  {
-    "text": "If a single Czech woman's thrown shoe lands with the toe pointing to the door, what does tradition say will happen?",
+    "text": "In the Czech Republic, what is the traditional main dish eaten for Christmas Eve dinner?",
     "type": "single",
     "options": [
-      "She will be very lucky",
-      "She will get married",
-      "She will receive a visitor",
-      "She will travel far"
+      "Roast goose with red cabbage",
+      "Fried carp with potato salad",
+      "Stuffed turkey with cranberry sauce",
+      "Glazed ham with mashed potatoes"
     ],
     "answer": 1,
-    "image": "img/q08.svg",
+    "image": "img/q07.svg",
     "duration": 30
   },
   {
@@ -229,22 +184,6 @@ const DEFAULT_QUESTIONS = [
     "duration": 30
   },
   {
-    "text": "In many European countries, who is the gift-bringer who accompanies Saint Nicholas to deal with naughty children?",
-    "type": "multi",
-    "options": [
-      "Grinch",
-      "Jack Frost",
-      "Père Fouettard",
-      "Krampus"
-    ],
-    "answer": [
-      2,
-      3
-    ],
-    "image": "img/q10.svg",
-    "duration": 30
-  },
-  {
     "text": "Why do many Christmas traditions involve light, such as candles and festive displays?",
     "type": "multi",
     "options": [
@@ -261,19 +200,6 @@ const DEFAULT_QUESTIONS = [
     "duration": 30
   },
   {
-    "text": "If you wanted to wish someone 'Merry Christmas' in Polish, what would you say?",
-    "type": "single",
-    "options": [
-      "Feliz Navidad",
-      "Veselé Vánoce",
-      "Joyeux Noël",
-      "Wesołych Świąt"
-    ],
-    "answer": 3,
-    "image": "img/q12.svg",
-    "duration": 30
-  },
-  {
     "text": "What is the main reason the 'poinsettia' plant is so popular at Christmas?",
     "type": "single",
     "options": [
@@ -287,16 +213,29 @@ const DEFAULT_QUESTIONS = [
     "duration": 30
   },
   {
-    "text": "You see a movie where a child sets a trap on Christmas Eve. Who are they most likely trying to catch?",
+    "text": "In Italian folklore, what is La Befana—the figure who delivers gifts to children on the night of January 5th—traditionally depicted as?",
     "type": "single",
     "options": [
-      "The Tooth Fairy",
-      "The Easter Bunny",
-      "A ghost",
-      "Santa Claus"
+      "A flying reindeer with a golden bell",
+      "A kind-hearted old witch riding a broomstick",
+      "A wooden nutcracker prince",
+      "A cheerful baker carrying panettone"
     ],
-    "answer": 3,
-    "image": "img/q14.svg",
+    "answer": 1,
+    "image": "img/c26_befana.svg",
+    "duration": 30
+  },
+  {
+    "text": "In Turkey, what fruit is traditionally smashed on the doorstep at midnight on New Year's Eve to bring good luck and abundance for the coming year?",
+    "type": "single",
+    "options": [
+      "A pomegranate",
+      "A watermelon",
+      "An orange",
+      "A fig"
+    ],
+    "answer": 0,
+    "image": "img/c26_turkey.svg",
     "duration": 30
   }
 ];
@@ -375,7 +314,7 @@ if (roomParam) startPlayer(roomParam.toUpperCase()); else startHost();
    ANIMATEUR
    ===================================================================== */
 function startHost() {
-  const SAVE_KEY = "quiz-host-v3";
+  const SAVE_KEY = "quiz-host-v4";
   const fresh = code => ({ code: code || randomCode(5), questions: DEFAULT_QUESTIONS, idx: -1, phase: "lobby",
                            teams: {}, answers: {}, qStart: 0, deadline: 0, reveal: null, waitingClip: false });
   let S = (() => { try { const s = JSON.parse(store(SAVE_KEY)); return s && s.code && s.questions ? s : null; } catch (e) { return null; } })() || fresh();
