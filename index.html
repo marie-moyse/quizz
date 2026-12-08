@@ -704,12 +704,10 @@ function startHost() {
             <p class="join-url muted">${esc(joinUrl())}</p>
             <p><b>${esc(S.setTitle || "Default questions")}</b> — ${S.questions.length} questions loaded</p>
             <p><span class="badge hidden" id="ready-badge"></span> <span class="badge hidden" id="photo-badge"></span></p>
-            <label class="link" style="cursor:pointer;display:inline-block;margin:8px 0 14px">…or load a JSON file from this computer
-              <input type="file" accept=".json,application/json" id="file" class="hidden"></label><br>
+            <div style="height:14px"></div>
             <button class="btn" id="start">▶ Start the game</button>
           </div>
         </div>`;
-      $("#file").onchange = loadFile;
       checkPhotos();
       $("#start").onclick = () => launch(0);
     }
