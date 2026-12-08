@@ -71,6 +71,8 @@
   .err { background: #e74c3c; padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; }
   .podium li { font-size: 26px; }
   .podium li:first-child { background: #f1c40f; color: #14162b; font-weight: 800; }
+  .set-picker { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .set-picker select { font: inherit; font-size: 17px; padding: 10px 12px; border-radius: 10px; background: #1e2140; color: #fff; border: 2px solid #6c5ce7; max-width: 100%; }
   .tools { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #2d3058; padding-top: 14px; }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #b33939; color: #fff; padding: 12px 18px; border-radius: 12px; z-index: 99; max-width: 90%; }
 
@@ -315,7 +317,7 @@ if (roomParam) startPlayer(roomParam.toUpperCase()); else startHost();
    ===================================================================== */
 function startHost() {
   const SAVE_KEY = "quiz-host-v4";
-  const fresh = code => ({ code: code || randomCode(5), questions: DEFAULT_QUESTIONS, idx: -1, phase: "lobby",
+  const fresh = code => ({ code: code || randomCode(5), questions: DEFAULT_QUESTIONS, setTitle: "Christmas Quizz 2026 - Europe Division 1", idx: -1, phase: "lobby",
                            teams: {}, answers: {}, qStart: 0, deadline: 0, reveal: null, waitingClip: false });
   let S = (() => { try { const s = JSON.parse(store(SAVE_KEY)); return s && s.code && s.questions ? s : null; } catch (e) { return null; } })() || fresh();
   const save = () => store(SAVE_KEY, JSON.stringify(S));
@@ -361,7 +363,7 @@ function startHost() {
   $("#restart").onclick = () => {
     if (!confirm("Start a new game? Scores go back to zero, teams stay connected.")) return;
     const teams = {}; for (const n in S.teams) teams[n] = { score: 0 };
-    S = Object.assign(fresh(S.code), { questions: S.questions, teams });
+    S = Object.assign(fresh(S.code), { questions: S.questions, setTitle: S.setTitle, teams });
     save(); stopAll(); render(); broadcastState();
   };
   $("#reset").onclick = () => {
@@ -684,14 +686,19 @@ function startHost() {
             <p class="muted">Scan the QR code with your phone to join</p>
             <div class="room-code">${esc(S.code)}</div>
             <p class="join-url muted">${esc(joinUrl())}</p>
-            <p class="muted">${S.questions.length} questions loaded</p>
+            <p><b>${esc(S.setTitle || "Default questions")}</b> — ${S.questions.length} questions loaded</p>
             <p><span class="badge hidden" id="ready-badge"></span></p>
-            <label class="btn secondary" style="margin-bottom:10px">📂 Load a question file (JSON)
+            <div class="set-picker">
+              <label class="muted" for="set">Question set:</label>
+              <select id="set"><option>Loading the list…</option></select>
+            </div>
+            <label class="link" style="cursor:pointer;display:inline-block;margin:8px 0 14px">…or load a JSON file from this computer
               <input type="file" accept=".json,application/json" id="file" class="hidden"></label><br>
             <button class="btn" id="start">▶ Start the game</button>
           </div>
         </div>`;
       $("#file").onchange = loadFile;
+      fillSetList();
       $("#start").onclick = () => launch(0);
     }
     else if (inQ) {
@@ -777,12 +784,31 @@ function startHost() {
   }
   setInterval(() => safe(tick), 250);
 
+  /* ---------- Jeux de questions disponibles (dossier questions/ du site, listés dans questions/index.json) ---------- */
+  function applyQuestions(qs, title) {
+    S.questions = validateQuestions(qs); S.setTitle = title || "";
+    destroyAll(); save(); renderMediaInfo(); render(); preloadAll(0);
+  }
+  function fillSetList() {
+    const sel = $("#set"); if (!sel) return;
+    fetch("questions/index.json", { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(list => {
+      if (!$("#set")) return;
+      sel.innerHTML = `<option value="">— choose a question set —</option>` + list.map(s =>
+        `<option value="${esc(s.file)}" ${s.title === S.setTitle ? "selected" : ""}>${esc(s.title)} (${s.count} questions)</option>`).join("");
+      sel.onchange = () => {
+        const s = list.find(x => x.file === sel.value); if (!s) return;
+        fetch("questions/" + s.file, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+          .then(data => applyQuestions(Array.isArray(data) ? data : data.questions, s.title))
+          .catch(err => alert("Could not load this set: " + err.message));
+      };
+    }).catch(() => { sel.innerHTML = `<option>No list available (open the page from GitHub Pages)</option>`; sel.disabled = true; });
+  }
+
   function loadFile(e) {
     const f = e.target.files[0]; if (!f) return;
     f.text().then(txt => {
       const data = JSON.parse(txt);
-      S.questions = validateQuestions(Array.isArray(data) ? data : data.questions);
-      destroyAll(); save(); renderMediaInfo(); render(); preloadAll(0);
+      applyQuestions(Array.isArray(data) ? data : data.questions, data.title || f.name.replace(/\.json$/i, ""));
     }).catch(err => alert("Invalid file: " + err.message));
   }
 
