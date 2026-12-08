@@ -331,8 +331,8 @@ if (roomParam) startPlayer(roomParam.toUpperCase()); else startHost();
    ANIMATEUR
    ===================================================================== */
 function startHost() {
-  const SAVE_KEY = "quiz-host-v5";
-  const fresh = code => ({ code: code || randomCode(5), questions: DEFAULT_QUESTIONS, setTitle: "Christmas Quizz 2026 questions validées", idx: -1, phase: "lobby",
+  const SAVE_KEY = "quiz-host-v6";
+  const fresh = code => ({ code: code || randomCode(5), questions: DEFAULT_QUESTIONS, setTitle: "Christmas Quizz 2026", idx: -1, phase: "lobby",
                            teams: {}, answers: {}, qStart: 0, deadline: 0, reveal: null, waitingClip: false });
   let S = (() => { try { const s = JSON.parse(store(SAVE_KEY)); return s && s.code && s.questions ? s : null; } catch (e) { return null; } })() || fresh();
   const save = () => store(SAVE_KEY, JSON.stringify(S));
