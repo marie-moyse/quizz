@@ -1,0 +1,34 @@
+{
+  "rules": {
+    "rooms": {
+      ".read": true,
+      "$room": {
+        ".write": "$room.matches(/^[A-Z2-9]{5}$/)",
+        "meta": {
+          ".validate": "newData.hasChildren(['createdAt', 'updatedAt'])"
+        },
+        "host": {
+          ".validate": "newData.hasChildren(['online'])"
+        },
+        "teams": {
+          "$team": {
+            ".validate": "newData.hasChildren(['name', 'online']) && newData.child('name').isString() && newData.child('name').val().length <= 24 && newData.child('online').isBoolean()"
+          }
+        },
+        "answers": {
+          "$team": {
+            ".validate": "newData.hasChildren(['name', 'idx', 'choice']) && newData.child('idx').isNumber() && newData.child('name').isString() && newData.child('name').val().length <= 24"
+          }
+        },
+        "state": {
+          "$team": {
+            ".validate": "newData.hasChildren(['type'])"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

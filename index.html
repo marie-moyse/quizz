@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Team Quiz</title>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <style>
   * { box-sizing: border-box; }
@@ -257,7 +258,23 @@ const DEFAULT_QUESTIONS = [
   }
 ];
 
-const PREFIX = "quizpoc-";
+/* ---------- v2 : les échanges passent par Firebase Realtime Database (port 443) ----------
+   Ces paramètres ne sont pas secrets : la protection vient des règles d'accès de la base
+   (fichier database.rules.json du dépôt, à coller dans la console Firebase). */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC1RoZ2T4H-WfXjOMQyhbo5LaQPzoyxRxY",
+  authDomain: "quizz-d1dc5.firebaseapp.com",
+  databaseURL: "https://quizz-d1dc5-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "quizz-d1dc5",
+  storageBucket: "quizz-d1dc5.firebasestorage.app",
+  messagingSenderId: "725529644040",
+  appId: "1:725529644040:web:e08f72829f7168376715bd"
+};
+firebase.initializeApp(FIREBASE_CONFIG);
+// Les noms d'équipe servent de clés : on encode les caractères interdits par Firebase (. # $ [ ] /)
+const teamKey = n => encodeURIComponent(n).replace(/\./g, "%2E");
+// Firebase refuse les valeurs « undefined » : on nettoie avant d'écrire
+const plain = o => JSON.parse(JSON.stringify(o));
 const SHAPES = ["▲", "◆", "●", "■"];
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -337,11 +354,12 @@ function startHost() {
   let S = (() => { try { const s = JSON.parse(store(SAVE_KEY)); return s && s.code && s.questions ? s : null; } catch (e) { return null; } })() || fresh();
   const save = () => store(SAVE_KEY, JSON.stringify(S));
   save();
-  const conns = {};          // nom d'équipe -> connexion active
+  const db = firebase.database();
+  const online = {};         // nom d'équipe -> téléphone en ligne ?
   const localFiles = {};     // nom de fichier -> URL locale
-  let peer = null, openTries = 0;
+  let roomRef = null, unlisten = [], everConnected = false;
   const joinUrl = () => location.origin + location.pathname + "?room=" + S.code;
-  const onlineNames = () => Object.keys(S.teams).filter(n => conns[n] && conns[n].open);
+  const onlineNames = () => Object.keys(S.teams).filter(n => online[n]);
 
   app.innerHTML = `
     <div class="host-wrap">
@@ -379,61 +397,71 @@ function startHost() {
     if (!confirm("Start a new game? Scores go back to zero, teams stay connected.")) return;
     const teams = {}; for (const n in S.teams) teams[n] = { score: 0 };
     S = Object.assign(fresh(S.code), { questions: S.questions, setTitle: S.setTitle, teams });
-    save(); stopAll(); render(); broadcastState();
+    save(); stopAll(); safe(() => roomRef.child("answers").remove()); render(); broadcastState();
   };
   $("#reset").onclick = () => {
     if (!confirm("Erase everything and open a new room (new QR code)?")) return;
-    store(SAVE_KEY, null); location.reload();
+    const done = () => { store(SAVE_KEY, null); location.reload(); };
+    Promise.resolve(roomRef && roomRef.remove()).then(done, done);   // efface aussi la salle dans Firebase
   };
   window.addEventListener("beforeunload", e => { if (S.phase !== "lobby" && S.phase !== "end") { e.preventDefault(); e.returnValue = ""; } });
 
-  /* ---------- Connexion (même code de salle après actualisation) ---------- */
+  /* ---------- Connexion Firebase : la salle est le dossier rooms/CODE de la base ----------
+     rooms/CODE/meta            : dates de création / mise à jour
+     rooms/CODE/teams/<équipe>  : écrit par le téléphone (nom + en ligne / hors ligne)
+     rooms/CODE/answers/<équipe>: écrit par le téléphone (réponse à la question en cours)
+     rooms/CODE/state/<équipe>  : écrit par l'animateur (ce que le téléphone doit afficher) */
   function setBanner(html) { const b = $("#banner"); b.innerHTML = html; b.classList.toggle("hidden", !html); }
+  function listen(ref, cb) { const f = s => safe(() => cb(s)); ref.on("value", f); unlisten.push(() => ref.off("value", f)); }
   function openRoom() {
-    peer = new Peer(PREFIX + S.code);
-    peer.on("open", () => { openTries = 0; setBanner(""); });
-    peer.on("error", err => {
-      if (err.type === "unavailable-id") {
-        // Après une actualisation, l'ancienne connexion met quelques secondes à se libérer.
-        openTries++; safe(() => peer.destroy());
-        if (openTries <= 30) { setBanner(`Reopening room ${esc(S.code)}… (attempt ${openTries}/30, the previous connection is being released)`); setTimeout(openRoom, 3000); }
-        else { setBanner(`Could not recover room ${esc(S.code)}. <button class="btn small" id="newcode">Get a new code</button>`);
-               $("#newcode").onclick = () => { S.code = randomCode(5); save(); openTries = 0; render(); openRoom(); }; }
-        return;
-      }
-      if (err.type === "peer-unavailable") return;
-      if (["network", "server-error", "socket-error", "socket-closed", "disconnected"].includes(err.type)) {
-        setBanner("Connection to the service lost, retrying…");
-        setTimeout(() => { if (peer.destroyed || !peer.open) { safe(() => peer.destroy()); openRoom(); } }, 3000);
-        return;
-      }
-      toast("Network: " + err.type);
+    unlisten.splice(0).forEach(f => safe(f));
+    roomRef = db.ref("rooms/" + S.code);
+    if (!S.createdAt) { S.createdAt = Date.now(); save(); }
+    roomRef.child("meta").update({ createdAt: S.createdAt, updatedAt: Date.now() })
+      .catch(err => setBanner("⚠ Firebase refused the connection (" + esc(err.code || err.message) + "). Check the database rules."));
+    listen(db.ref(".info/connected"), s => {
+      if (s.val()) {
+        everConnected = true; setBanner("");
+        roomRef.child("host").onDisconnect().set({ online: false, at: Date.now() });
+        roomRef.child("host").set({ online: true, at: Date.now() });
+      } else if (everConnected) setBanner("Connection to Firebase lost, reconnecting… (the game continues as soon as it's back)");
     });
-    peer.on("disconnected", () => setTimeout(() => safe(() => { if (!peer.destroyed) peer.reconnect(); }), 1000));
-    peer.on("connection", conn => {
-      conn.on("data", d => safe(() => onData(conn, d)));
-      conn.on("close", () => { if (conn.team && conns[conn.team] === conn) { delete conns[conn.team]; renderTeams(); renderCount(); } });
+    setTimeout(() => { if (!everConnected) setBanner("Can't reach Firebase yet… check this computer's internet connection."); }, 8000);
+    listen(roomRef.child("teams"), s => {
+      const v = s.val() || {};
+      for (const n in online) online[n] = false;
+      for (const k in v) {
+        const t = v[k]; if (!t || !t.name) continue;
+        const name = String(t.name).trim().slice(0, 24); if (!name) continue;
+        if (!S.teams[name]) { S.teams[name] = { score: 0 }; save(); sendState(name); }
+        online[name] = !!t.online;
+      }
+      renderTeams(); renderCount(); checkAllAnswered();
     });
+    listen(roomRef.child("answers"), s => { const v = s.val() || {}; for (const k in v) onAnswer(v[k]); });
+    broadcastState();
+    cleanupOldRooms();
+  }
+  // Supprime les salles inutilisées depuis plus de 24 h
+  function cleanupOldRooms() {
+    db.ref("rooms").once("value").then(s => {
+      const v = s.val() || {}, limit = Date.now() - 24 * 3600 * 1000;
+      for (const c in v) if (c !== S.code && ((v[c].meta && v[c].meta.updatedAt) || 0) < limit) db.ref("rooms/" + c).remove().catch(() => {});
+    }).catch(() => {});
   }
 
-  function onData(conn, d) {
-    if (!d || typeof d !== "object") return;
-    if (d.type === "join") {
-      const name = String(d.team || "").trim().slice(0, 24); if (!name) return;
-      if (!S.teams[name]) S.teams[name] = { score: 0 };
-      const old = conns[name]; conns[name] = conn; conn.team = name;
-      if (old && old !== conn) safe(() => old.close());
-      save(); sendState(name); renderTeams(); renderCount();
-    }
-    if (d.type === "answer") {
-      const name = conn.team;
-      if (!name || S.phase !== "question" || d.idx !== S.idx || S.answers[name]) return;
-      const choice = parseChoice(S.questions[S.idx], d.choice);
-      if (choice === null) return;
-      S.answers[name] = { choice, t: S.waitingClip ? 0 : Math.max(0, Date.now() - S.qStart) };
-      save(); sendState(name); renderTeams(); renderCount();
-      const on = onlineNames(); if (on.length && on.every(n => S.answers[n])) lock();
-    }
+  function onAnswer(a) {
+    if (!a || !a.name) return;
+    const name = String(a.name).trim().slice(0, 24);
+    if (!S.teams[name] || S.phase !== "question" || a.idx !== S.idx || S.answers[name]) return;
+    const choice = parseChoice(S.questions[S.idx], a.choice);
+    if (choice === null) return;
+    S.answers[name] = { choice, t: S.waitingClip ? 0 : Math.max(0, Date.now() - S.qStart) };
+    save(); sendState(name); renderTeams(); renderCount(); checkAllAnswered();
+  }
+  function checkAllAnswered() {
+    if (S.phase !== "question") return;
+    const on = onlineNames(); if (on.length && on.every(n => S.answers[n])) lock();
   }
 
   /* ---------- État envoyé aux téléphones (une seule source de vérité) ---------- */
@@ -463,10 +491,13 @@ function startHost() {
     }
     return { ...base, type: "wait" };
   }
-  function sendState(name) { const c = conns[name]; if (c && c.open) safe(() => c.send(stateFor(name))); }
-  function broadcastState() { for (const n in conns) sendState(n); }
-  // Signal de vie : permet aux téléphones de détecter une coupure (ex. actualisation de cette page)
-  setInterval(() => { for (const n in conns) { const c = conns[n]; if (c && c.open) safe(() => c.send({ type: "ping" })); } }, 3000);
+  function sendState(name) { if (roomRef) safe(() => roomRef.child("state/" + teamKey(name)).set(plain(stateFor(name)))); }
+  function broadcastState() {
+    if (!roomRef) return;
+    const all = {}; for (const n in S.teams) all[teamKey(n)] = stateFor(n);
+    safe(() => roomRef.child("state").set(plain(all)));
+    safe(() => roomRef.child("meta/updatedAt").set(Date.now()));
+  }
 
   /* ---------- Déroulé ---------- */
   function launch(i) {
@@ -476,6 +507,7 @@ function startHost() {
     S.waitingClip = !!(q.media && (q.media.youtube || q.media.src));
     S.qStart = 0; S.deadline = 0;
     if (!S.waitingClip) { S.qStart = Date.now(); S.deadline = S.qStart + (q.duration || 30) * 1000; }
+    safe(() => roomRef.child("answers").remove());
     save(); render(); play(i); broadcastState();
   }
   function startChrono() {
@@ -780,7 +812,7 @@ function startHost() {
     const list = $("#teams"); const r = rankingList();
     $("#team-count").textContent = `(${r.length})`;
     list.innerHTML = r.length ? r.map(x => {
-      const on = conns[x.team] && conns[x.team].open;
+      const on = !!online[x.team];
       const ok = (S.phase === "question" || S.phase === "locked") && S.answers[x.team];
       return `<li class="${on ? "" : "off"} ${ok ? "ok" : ""}"><span>${esc(x.team)}${on ? "" : " (offline)"}</span><span>${x.score}</span></li>`;
     }).join("") : `<li class="muted">Waiting for teams…</li>`;
@@ -831,11 +863,9 @@ function startHost() {
    ===================================================================== */
 function startPlayer(code) {
   document.body.classList.add("phone");
-  let peer = null, conn = null, team = store("quiz-team") || "", score = 0, timer = null, retryT = null, shown = "", lastMsg = 0;
-  // Plus de nouvelles de l'animateur depuis 10 s : on considère la connexion perdue et on se reconnecte.
-  setInterval(() => {
-    if (conn && conn.open && lastMsg && Date.now() - lastMsg > 10000) { const c = conn; conn = null; lastMsg = 0; safe(() => c.close()); lost("Connection lost, reconnecting…"); }
-  }, 2000);
+  const db = firebase.database();
+  let team = store("quiz-team") || "", score = 0, timer = null, shown = "";
+  let teamRef = null, stateRef = null, lastState = null, connected = true, everConnected = false;
   app.innerHTML = `<div class="player"><div class="top"><span id="p-team"></span><span id="p-score"></span></div><div id="p-body" class="center"></div></div>`;
   const body = $("#p-body");
   function header() { $("#p-team").textContent = team ? "👥 " + team : ""; $("#p-score").textContent = team ? score + " pts" : ""; }
@@ -852,42 +882,56 @@ function startPlayer(code) {
   function wait(title, sub, emoji, key) {
     screen(key || "wait:" + title, `<div class="big-emoji">${emoji || "⏳"}</div><h2>${esc(title)}</h2><p class="muted">${esc(sub || "")}</p>
       <button class="link" id="chg">Change team</button>`);
-    $("#chg").onclick = () => { safe(() => conn && conn.close()); conn = null; clearTimeout(retryT); showJoin(); };
+    $("#chg").onclick = () => { leave(); showJoin(); };
   }
 
+  // Firebase se reconnecte tout seul ; on prévient juste le joueur pendant la coupure.
+  db.ref(".info/connected").on("value", s => safe(() => {
+    if (s.val()) {
+      everConnected = true;
+      if (teamRef) registerPresence();
+      if (!connected) { connected = true; if (lastState) { shown = ""; onData(lastState); } }
+    } else if (everConnected) {
+      connected = false;
+      if (teamRef && shown !== "join") wait("Connection lost, reconnecting…", "Don't worry: your team and points are kept.", "🔌", "lost");
+    }
+  }));
+
   function connect() {
-    clearTimeout(retryT);
-    if (shown === "join" || shown.startsWith("wait:Connecting")) wait("Connecting…", "Room " + code, "📡", "wait:Connecting");
-    if (!peer || peer.destroyed) {
-      peer = new Peer();
-      peer.on("open", dial);
-      peer.on("disconnected", () => safe(() => { if (!peer.destroyed) peer.reconnect(); }));
-      peer.on("error", err => {
-        if (err.type === "peer-unavailable") lost("Can't reach the host, retrying…");
-        else if (["network", "server-error", "socket-error", "socket-closed", "browser-incompatible"].includes(err.type)) { safe(() => peer.destroy()); lost("Network unavailable, retrying…"); }
-      });
-    } else if (peer.open) dial();
+    wait("Connecting…", "Room " + code, "📡", "wait:Connecting");
+    const slow = setTimeout(() => { if (shown === "wait:Connecting") wait("Connecting…", "This is taking a while: check that this phone has internet access.", "📡", "wait:Connecting"); }, 8000);
+    db.ref("rooms/" + code + "/meta").once("value").then(s => {
+      clearTimeout(slow);
+      if (!s.exists()) { showJoin("Room not found: scan the QR code on the main screen again."); return; }
+      join();
+    }).catch(err => { clearTimeout(slow); showJoin("Connection problem (" + (err.code || err.message) + "). Try again."); });
   }
-  function dial() {
-    if (shown === "join") return;
-    const old = conn;
-    const c = conn = peer.connect(PREFIX + code, { reliable: true });
-    if (old) safe(() => old.close());
-    c.on("open", () => c.send({ type: "join", team }));
-    c.on("data", d => safe(() => onData(d)));
-    c.on("close", () => { if (c === conn) lost("Connection lost, reconnecting…"); });
-    setTimeout(() => { if (c === conn && !c.open) lost("The host isn't responding, retrying…"); }, 8000);
+  function registerPresence() {
+    if (!teamRef) return;
+    teamRef.onDisconnect().update({ online: false });
+    teamRef.set({ name: team, online: true, at: Date.now() });
   }
-  function lost(msg) {
-    if (shown === "join") return;
-    wait(msg, "Don't worry: your team and points are kept.", "🔌", "lost");
-    clearTimeout(retryT); retryT = setTimeout(connect, 2500);
+  function onState(s) {
+    const d = s.val();
+    if (!d) { wait("Joining…", "Waiting for the main screen to register your team…", "📡", "wait:joining"); return; }
+    lastState = d; safe(() => onData(d));
+  }
+  function join() {
+    leave();
+    const k = teamKey(team);
+    teamRef = db.ref("rooms/" + code + "/teams/" + k);
+    stateRef = db.ref("rooms/" + code + "/state/" + k);
+    registerPresence();
+    stateRef.on("value", onState);
+  }
+  function leave() {
+    if (stateRef) stateRef.off("value", onState);
+    if (teamRef) { const t = teamRef; safe(() => t.onDisconnect().cancel()); safe(() => t.update({ online: false })); }
+    teamRef = stateRef = null; lastState = null;
   }
 
   function onData(d) {
     if (!d || typeof d !== "object") return;
-    lastMsg = Date.now();
-    if (d.type === "ping") return;
     if (typeof d.score === "number") score = d.score;
     if (d.type === "wait") wait("You're in!", "Watch the main screen, the game is about to start…", "✅");
     if (d.type === "question") showQuestion(d);
@@ -899,14 +943,15 @@ function startPlayer(code) {
   }
 
   function send(choice) {
-    if (!conn || !conn.open) { toast("No connection, try again in a moment"); return false; }
-    conn.send({ type: "answer", idx: current.idx, choice });
+    // Si le téléphone est momentanément hors ligne, Firebase envoie la réponse dès le retour du réseau.
+    db.ref("rooms/" + code + "/answers/" + teamKey(team)).set({ name: team, idx: current.idx, choice, at: Date.now() })
+      .catch(err => toast("Answer not sent (" + (err.code || err.message) + ")"));
     if (navigator.vibrate) navigator.vibrate(40);
     return true;
   }
   let current = null;
   function showQuestion(d) {
-    const waiting = d.remaining === null;
+    const waiting = d.remaining == null;
     const key = "q:" + d.idx + (waiting ? ":w" : "");
     if (shown === key) return;   // déjà affichée
     current = d;
@@ -916,7 +961,7 @@ function startPlayer(code) {
       answers = `<input type="number" inputmode="numeric" class="p-number" id="num" placeholder="?">
                  <button class="btn p-submit" id="submit">Submit</button>`;
     } else {
-      answers = `<div class="p-options">${d.options.map((o, k) => `<button class="c${k}" data-k="${k}"><span class="shape">${SHAPES[k] || ""}</span><span>${esc(o)}</span></button>`).join("")}</div>
+      answers = `<div class="p-options">${(d.options || []).map((o, k) => `<button class="c${k}" data-k="${k}"><span class="shape">${SHAPES[k] || ""}</span><span>${esc(o)}</span></button>`).join("")}</div>
                  ${t === "multi" ? `<button class="btn p-submit" id="submit" disabled>Submit answers</button>` : ""}`;
     }
     screen(key, `
@@ -955,7 +1000,7 @@ function startPlayer(code) {
         <div class="big-emoji">${look[1]}</div>
         <h2>${look[2]}</h2>
         <p>Answer: <b>${esc(d.correctText)}</b></p>
-        ${d.yourText !== null && d.status !== "correct" ? `<p>You said: ${esc(d.yourText)}</p>` : ""}
+        ${d.yourText != null && d.status !== "correct" ? `<p>You said: ${esc(d.yourText)}</p>` : ""}
         <p style="font-size:28px;font-weight:800">+${d.gained} pts</p>
       </div>
       <p>You are <b>${ordinal(d.rank)}</b> out of ${d.teams}</p>`);
@@ -968,7 +1013,7 @@ function startPlayer(code) {
       <p class="muted">${d.podium.map((p, i) => `${i + 1}. ${esc(p.team)} — ${p.score} pts`).join("<br>")}</p>`);
   }
 
-  if (team) { shown = "wait:Connecting"; connect(); } else showJoin();
+  if (team) connect(); else showJoin();
 }
 
 function randomCode(n) {
